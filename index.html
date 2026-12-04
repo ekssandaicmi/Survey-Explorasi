@@ -325,11 +325,10 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
+  <div class="topbar">
       <div>
-        <div style="font-weight:bold; font-size:16px;">QUICK LOG SURVEY</div>
-        <div id="kruInfo" style="font-size:12px; opacity:0.85;">Belum login</div>
+        <div class="topbar-title">Intergrated Monitoring Survey</div>
+        <div id="kruInfo" class="topbar-sub">Belum login</div>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
         <span id="netBadge" class="badge online">Online</span>
@@ -338,17 +337,17 @@
     </div>
 
     <!-- Login Card -->
-    <div id="loginSection" class="card">
-      <h3 style="margin-top:0;">Login ID Kru</h3>
-      <div style="margin-bottom:12px;">
-        <label for="kruSelect">Pilih ID &amp; Nama Kru</label>
-        <select id="kruSelect"></select>
+    <div id="loginSection" class="login-card">
+      <h2 class="login-heading">Login</h2>
+      <div class="login-field">
+        <label class="login-label" for="kruSelect">Username</label>
+        <select id="kruSelect" class="login-input"></select>
       </div>
-      <div style="margin-bottom:14px;">
-        <label for="pinInput">PIN</label>
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
+      <div class="login-field">
+        <label class="login-label" for="pinInput">PIN</label>
+        <input id="pinInput" class="login-input" type="password" inputmode="numeric" placeholder="PIN" />
       </div>
-      <button id="btnLogin" class="btn btn-primary" type="button">Login</button>
+      <button id="btnLogin" class="btn-login-pill" type="button">Login</button>
     </div>
 
     <!-- Main App Section -->
