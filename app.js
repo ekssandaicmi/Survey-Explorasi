@@ -2,11 +2,11 @@ const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2N
 
 // 1. Konfigurasi 6 Kru (silakan sesuaikan ID, Nama, dan PIN)
 const KRU_LIST = [
-  { kru_id: "KRU-01", nama: "Kru 1", pin: "1001" },
-  { kru_id: "KRU-02", nama: "Kru 2", pin: "1002" },
-  { kru_id: "KRU-03", nama: "Kru 3", pin: "1003" },
-  { kru_id: "KRU-04", nama: "Kru 4", pin: "1004" },
-  { kru_id: "KRU-05", nama: "Kru 5", pin: "1005" },
+  { kru_id: "Jeri", nama: "Jeri", pin: "0057" },
+  { kru_id: "Herliansyah", nama: "Herli", pin: "0194" },
+  { kru_id: "Hariyadi", nama: "Hariyadi", pin: "0213" },
+  { kru_id: "Asram", nama: "Asram", pin: "0212" },
+  { kru_id: "Dimas", nama: "Dimas", pin: "1057" },
   { kru_id: "KRU-06", nama: "Kru 6", pin: "1006" }
 ];
 
