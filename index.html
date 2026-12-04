@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Log - Form Pengukuran Harian</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f172a;
+      --accent: #0284c7;
+      --ok: #15803d;
+      --warn: #b45309;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--primary); padding-bottom: 40px; }
+    header {
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+    }
+    .badge { font-size: 12px; padding: 4px 8px; border-radius: 999px; font-weight: 600; }
+    .online { background: #dcfce7; color: var(--ok); }
+    .offline { background: #fef3c7; color: var(--warn); }
+    .container { max-width: 720px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    h2, h3 { margin: 0 0 10px; font-size: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 540px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
+      font-size: 14px; background: #fff;
+    }
+    .titik-box {
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      margin-bottom: 10px; background: #f8fafc;
+    }
+    .titik-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px;
+      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; }
+    .btn-dark { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--border); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 12px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .preview-img { max-width: 100%; max-height: 160px; border-radius: 6px; margin-top: 6px; display: block; }
+    .queue-item {
+      border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex;
+      justify-content: space-between; align-items: center; gap: 8px; font-size: 13px;
+    }
+    .queue-item:first-child { border-top: none; }
+    .status-pending { color: var(--warn); font-weight: 700; }
+    .status-synced { color: var(--ok); font-weight: 700; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>QUICK LOG SURVEY</strong>
+      <div id="kruInfo" style="font-size: 12px; opacity: 0.85;">Belum login</div>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <span id="netBadge" class="badge offline">Offline</span>
+      <button id="btnLogout" class="btn btn-danger hidden" type="button">Ganti Kru</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- LOGIN ID KRU -->
+    <section id="loginSection" class="card">
+      <h2>Login ID Kru</h2>
+      <label for="kruSelect">Pilih ID & Nama Kru (6 Kru)</label>
+      <select id="kruSelect"></select>
+      <div style="margin-top: 10px;">
+        <label for="pinInput">PIN Kru</label>
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="Contoh: 1001" />
+      </div>
+      <div class="row-actions">
+        <button id="btnLogin" class="btn btn-primary" type="button">Masuk ke Form</button>
+      </div>
+    </section>
+
+    <!-- FORM PENGUKURAN HARIAN -->
+    <section id="formSection" class="hidden">
+      <form id="surveyForm" class="card">
+        <h2>Form Pengukuran Harian</h2>
+
+        <div class="grid-2">
+          <div>
+            <label for="tanggal">Tanggal</label>
+            <input id="tanggal" type="date" required />
+          </div>
+          <div>
+            <label for="site">Site</label>
+            <input id="site" type="text" placeholder="Contoh: Sandai / Blok A" required />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <div>
+            <label for="hill">Hill</label>
+            <input id="hill" type="text" placeholder="Contoh: Hill 04" />
+          </div>
+          <div>
+            <label for="tpDh">TP / DH</label>
+            <input id="tpDh" type="text" placeholder="Contoh: TP-12 / DH-05" />
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top: 10px;">
+          <div>
+            <label for="baseKode">Base (S1–S4 / Lainnya)</label>
+            <input id="baseKode" type="text" placeholder="Contoh: S1" />
+          </div>
+          <div>
+            <label for="ta">TA (Tinggi Alat)</label>
+            <input id="ta" type="text" inputmode="decimal" placeholder="Contoh: 1.450" />
+          </div>
+          <div>
+            <label for="ti">TI (Tinggi Target/Rover)</label>
+            <input id="ti" type="text" inputmode="decimal" placeholder="Contoh: 1.600" />
+          </div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="margin: 0;">Daftar Titik & Foto Per Titik</h3>
+          <button id="btnAddTitik" class="btn btn-outline" type="button">+ Tambah Titik</button>
+        </div>
+
+        <div id="titikContainer"></div>
+
+        <div class="row-actions" style="margin-top: 14px;">
+          <button type="submit" class="btn btn-primary">Simpan ke Antrean (Offline/Online)</button>
+        </div>
+      </form>
+
+      <!-- ANTREAN & RIWAYAT SINKRONISASI -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h2 style="margin: 0;">Antrean Data & Sinkronisasi</h2>
+          <div style="display: flex; gap: 8px;">
+            <button id="btnSync" class="btn btn-dark" type="button">Sync Sekarang</button>
+            <button id="btnExportJson" class="btn btn-outline" type="button">Export JSON</button>
+          </div>
+        </div>
+        <div id="queueList" style="margin-top: 10px;">Memuat data...</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
