@@ -27,13 +27,22 @@
       align-items: center;
       margin-bottom: 16px;
     }
-    .badge-online {
-      background: #dcfce7;
-      color: #166534;
+    .badge {
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: bold;
+    }
+    .badge.online {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge.offline {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .hidden {
+      display: none !important;
     }
     .card {
       background: #fff;
@@ -64,7 +73,11 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
-      margin-bottom: 12px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
     }
     label {
       display: block;
@@ -80,45 +93,60 @@
       border-radius: 6px;
       font-size: 14px;
     }
-    .btn-primary {
-      background: #0284c7;
-      color: #fff;
+    .titik-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+    }
+    .titik-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .preview-img {
+      max-width: 220px;
+      max-height: 160px;
+      margin-top: 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      display: block;
+    }
+    .btn {
       border: none;
-      padding: 10px 16px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: bold;
+      padding: 9px 14px;
+    }
+    .btn-primary {
+      background: #0284c7;
+      color: #fff;
     }
     .btn-secondary {
       background: #e2e8f0;
       color: #0f172a;
-      border: none;
-      padding: 8px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: bold;
     }
     .btn-danger {
       background: #fee2e2;
       color: #991b1b;
-      border: none;
       padding: 6px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: bold;
     }
     .btn-dark {
       background: #0f172a;
       color: #fff;
-      border: none;
-      padding: 9px 16px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: bold;
     }
-    .btn-dark:disabled {
+    .btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
+    }
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
     }
     table.alat-table {
       width: 100%;
@@ -141,9 +169,10 @@
       align-items: center;
       margin-bottom: 12px;
     }
-    .sync-btn-wrap {
+    .sync-controls {
       display: inline-flex;
       align-items: center;
+      gap: 8px;
     }
     .sync-spinner {
       display: inline-block;
@@ -153,7 +182,6 @@
       border-top-color: #0284c7;
       border-radius: 50%;
       animation: putarSpinner 0.7s linear infinite;
-      margin-left: 8px;
     }
     @keyframes putarSpinner {
       to { transform: rotate(360deg); }
@@ -182,11 +210,11 @@
     <div class="topbar">
       <div>
         <div style="font-weight:bold; font-size:16px;">QUICK LOG SURVEY</div>
-        <div id="kruBadge" style="font-size:12px; opacity:0.85;">Belum login</div>
+        <div id="kruInfo" style="font-size:12px; opacity:0.85;">Belum login</div>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
-        <span id="netBadge" class="badge-online">Online</span>
-        <button id="btnGantiKru" class="btn-secondary" type="button" style="display:none;">Ganti Kru</button>
+        <span id="netBadge" class="badge online">Online</span>
+        <button id="btnLogout" class="btn btn-secondary hidden" type="button">Ganti Kru</button>
       </div>
     </div>
 
@@ -195,19 +223,21 @@
       <h3 style="margin-top:0;">Login ID Kru</h3>
       <div class="grid-2">
         <div>
-          <label for="selectKru">Pilih ID &amp; Nama Kru</label>
-          <select id="selectKru"></select>
+          <label for="kruSelect">Pilih ID &amp; Nama Kru</label>
+          <select id="kruSelect"></select>
         </div>
         <div>
-          <label for="inputPin">PIN Kru</label>
-          <input id="inputPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
+          <label for="pinInput">PIN Kru</label>
+          <input id="pinInput" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
         </div>
       </div>
-      <button id="btnLogin" class="btn-primary" type="button">Masuk ke Form</button>
+      <div style="margin-top:12px;">
+        <button id="btnLogin" class="btn btn-primary" type="button">Masuk ke Form</button>
+      </div>
     </div>
 
     <!-- Main App Section -->
-    <div id="appSection" style="display:none;">
+    <div id="formSection" class="hidden">
       <div class="tabs">
         <button id="tabPengukuran" class="tab-btn active" type="button">Form Pengukuran</button>
         <button id="tabCekAlat" class="tab-btn" type="button">Form Cek Alat</button>
@@ -216,15 +246,57 @@
       <!-- Panel Form Pengukuran -->
       <div id="panelPengukuran" class="card">
         <h3 style="margin-top:0;">Form Pengukuran</h3>
-        <p style="margin-bottom:0; color:#475569; font-size:13px;">
-          Gunakan panel form pengukuran yang sudah ada di proyek kamu, lalu simpan ke antrean yang sama.
-        </p>
+        <form id="surveyForm">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label for="tanggal">Tanggal</label>
+              <input id="tanggal" type="date" required />
+            </div>
+            <div>
+              <label for="site">Site</label>
+              <input id="site" type="text" placeholder="Contoh: Site Sandai" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label for="hill">Hill</label>
+              <input id="hill" type="text" placeholder="Contoh: Hill A" />
+            </div>
+            <div>
+              <label for="tpDh">TP / DH</label>
+              <input id="tpDh" type="text" placeholder="Kode TP / DH" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div>
+              <label for="baseKode">BASE</label>
+              <input id="baseKode" type="text" placeholder="Kode Base" />
+            </div>
+            <div>
+              <label for="ta">TA</label>
+              <input id="ta" type="text" placeholder="Tinggi Alat" />
+            </div>
+            <div>
+              <label for="ti">TI</label>
+              <input id="ti" type="text" placeholder="Tinggi Instrumen / Target" />
+            </div>
+          </div>
+
+          <div id="titikContainer"></div>
+
+          <div class="action-bar">
+            <button id="btnAddTitik" class="btn btn-secondary" type="button">+ Tambah Titik</button>
+            <button type="submit" class="btn btn-primary">Simpan Sesi Pengukuran</button>
+          </div>
+        </form>
       </div>
 
       <!-- Panel Form Cek Alat -->
-      <div id="panelCekAlat" class="card" style="display:none;">
+      <div id="panelCekAlat" class="card hidden">
         <h3 style="margin-top:0;">Form Pengecekan Alat — Site Sandai</h3>
-        <div class="grid-2">
+        <div class="grid-2" style="margin-bottom:12px;">
           <div>
             <label for="alatNama">Nama</label>
             <input id="alatNama" type="text" placeholder="Nama petugas / kru" />
@@ -248,7 +320,7 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
           <label style="margin:0;">Daftar Alat</label>
-          <button id="btnTambahAlat" class="btn-secondary" type="button">+ Tambah Baris</button>
+          <button id="btnTambahAlat" class="btn btn-secondary" type="button">+ Tambah Baris</button>
         </div>
 
         <table class="alat-table">
@@ -266,16 +338,17 @@
           <tbody id="alatTableBody"></tbody>
         </table>
 
-        <button id="btnSimpanAlat" class="btn-primary" type="button">Simpan ke Antrean</button>
+        <button id="btnSimpanAlat" class="btn btn-primary" type="button">Simpan ke Antrean</button>
       </div>
 
       <!-- Antrean & Sinkronisasi -->
       <div class="card">
         <div class="sync-row">
           <h3 style="margin:0;">Antrean Data &amp; Sinkronisasi</h3>
-          <div class="sync-btn-wrap">
-            <button id="btnSync" class="btn-dark" type="button">Sync Sekarang</button>
+          <div class="sync-controls">
+            <button id="btnSync" class="btn btn-dark" type="button">Sync Sekarang</button>
             <span id="syncSpinner" class="sync-spinner" style="display:none;" aria-hidden="true"></span>
+            <button id="btnExportJson" class="btn btn-secondary" type="button">Export JSON</button>
           </div>
         </div>
         <div id="queueList"></div>
