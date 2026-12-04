@@ -60,8 +60,8 @@ async function getAllSesi() {
   });
 }
 
-// 3. Kompresi Foto Agar Hemat Kuota & Cepat Terkirim
-function compressImage(file, maxWidth = 1280, quality = 0.72) {
+// 3. Kompresi Foto (tetap menjaga keterbacaan watermark geotagging)
+function compressImage(file, maxWidth = 1400, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -96,9 +96,16 @@ const queueList = document.getElementById("queueList");
 const btnSync = document.getElementById("btnSync");
 const syncSpinner = document.getElementById("syncSpinner");
 
+const dailyFotoInput = document.getElementById("dailyFoto");
+const dailyFotoPreview = document.getElementById("dailyFotoPreview");
+const dailyFotoMeta = document.getElementById("dailyFotoMeta");
+const dailyFotoWarn = document.getElementById("dailyFotoWarn");
+
 let activeKru = null;
 let titikCounter = 0;
 let isSyncing = false;
+let dailyFotoBase64 = "";
+let dailyFotoLastModifiedStr = "";
 
 function getTodayStr() {
   const now = new Date();
@@ -106,6 +113,24 @@ function getTodayStr() {
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+}
+
+function getCurrentTimeStr() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function formatDateFromMs(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
 }
 
 function updateNetworkBadge() {
@@ -121,11 +146,13 @@ function initKruSelect() {
 }
 
 function switchTab(tabName) {
-  const isAlat = tabName === "alat";
-  document.getElementById("tabPengukuran").classList.toggle("active", !isAlat);
-  document.getElementById("tabCekAlat").classList.toggle("active", isAlat);
-  document.getElementById("panelPengukuran").classList.toggle("hidden", isAlat);
-  document.getElementById("panelCekAlat").classList.toggle("hidden", !isAlat);
+  document.getElementById("tabPengukuran").classList.toggle("active", tabName === "pengukuran");
+  document.getElementById("tabCekAlat").classList.toggle("active", tabName === "alat");
+  document.getElementById("tabDailyReport").classList.toggle("active", tabName === "daily");
+
+  document.getElementById("panelPengukuran").classList.toggle("hidden", tabName !== "pengukuran");
+  document.getElementById("panelCekAlat").classList.toggle("hidden", tabName !== "alat");
+  document.getElementById("panelDailyReport").classList.toggle("hidden", tabName !== "daily");
 }
 
 function setActiveKru(kru) {
@@ -145,6 +172,13 @@ function setActiveKru(kru) {
       document.getElementById("alatTanggal").value = today;
     }
     document.getElementById("alatNama").value = kru.nama;
+
+    if (!document.getElementById("dailyTanggal").value) {
+      document.getElementById("dailyTanggal").value = today;
+    }
+    if (!document.getElementById("dailyJam").value) {
+      document.getElementById("dailyJam").value = getCurrentTimeStr();
+    }
 
     if (titikContainer.children.length === 0) {
       addTitikRow();
@@ -231,7 +265,7 @@ function addTitikRow() {
       imgPreview.classList.add("hidden");
       return;
     }
-    const compressed = await compressImage(file);
+    const compressed = await compressImage(file, 1280, 0.72);
     div.dataset.fotoBase64 = compressed;
     imgPreview.src = compressed;
     imgPreview.classList.remove("hidden");
@@ -281,20 +315,71 @@ function refreshAlatRowNumbers() {
   });
 }
 
+function checkDailyFotoDateWarning(fileDateStr, reportDateStr) {
+  if (!fileDateStr || !reportDateStr) {
+    dailyFotoWarn.classList.add("hidden");
+    dailyFotoWarn.textContent = "";
+    return;
+  }
+  const fileDay = fileDateStr.slice(0, 10);
+  if (fileDay !== reportDateStr) {
+    dailyFotoWarn.textContent = `Perhatian: Tanggal file foto (${fileDay}) berbeda dengan tanggal laporan (${reportDateStr}).`;
+    dailyFotoWarn.classList.remove("hidden");
+  } else {
+    dailyFotoWarn.classList.add("hidden");
+    dailyFotoWarn.textContent = "";
+  }
+}
+
+dailyFotoInput.addEventListener("change", async () => {
+  const file = dailyFotoInput.files[0];
+  if (!file) {
+    dailyFotoBase64 = "";
+    dailyFotoLastModifiedStr = "";
+    dailyFotoPreview.classList.add("hidden");
+    dailyFotoMeta.textContent = "Pilih foto hasil aplikasi geotagging dari galeri HP.";
+    dailyFotoWarn.classList.add("hidden");
+    return;
+  }
+
+  dailyFotoLastModifiedStr = formatDateFromMs(file.lastModified);
+  dailyFotoMeta.textContent = `File: ${file.name} | Waktu file: ${dailyFotoLastModifiedStr || "-"}`;
+  checkDailyFotoDateWarning(dailyFotoLastModifiedStr, document.getElementById("dailyTanggal").value);
+
+  const compressed = await compressImage(file, 1400, 0.78);
+  dailyFotoBase64 = compressed;
+  dailyFotoPreview.src = compressed;
+  dailyFotoPreview.classList.remove("hidden");
+});
+
+document.getElementById("dailyTanggal").addEventListener("change", (e) => {
+  checkDailyFotoDateWarning(dailyFotoLastModifiedStr, e.target.value);
+});
+
 document.getElementById("btnLogin").addEventListener("click", () => {
   const kru = KRU_LIST.find((k) => k.kru_id === kruSelect.value);
   if (!kru) return;
   if (pinInput.value.trim() !== kru.pin) {
-    alert("PIN kru salah.");
+    alert("PIN salah.");
     return;
   }
   pinInput.value = "";
   setActiveKru(kru);
 });
 
-btnLogout.addEventListener("click", () => setActiveKru(null));
+btnLogout.addEventListener("click", async () => {
+  const items = await getAllSesi();
+  const pendingCount = items.filter((i) => i.status_sync !== "SYNCED").length;
+  if (pendingCount > 0) {
+    const lanjut = confirm(`Masih ada ${pendingCount} data PENDING di antrean. Tetap logout? Data antrean tetap tersimpan di perangkat.`);
+    if (!lanjut) return;
+  }
+  setActiveKru(null);
+});
+
 document.getElementById("tabPengukuran").addEventListener("click", () => switchTab("pengukuran"));
 document.getElementById("tabCekAlat").addEventListener("click", () => switchTab("alat"));
+document.getElementById("tabDailyReport").addEventListener("click", () => switchTab("daily"));
 document.getElementById("btnAddTitik").addEventListener("click", addTitikRow);
 document.getElementById("btnTambahAlat").addEventListener("click", () => addAlatRow());
 
@@ -388,6 +473,55 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
   renderQueue();
 });
 
+document.getElementById("dailyReportForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!activeKru) return;
+
+  const tanggal = document.getElementById("dailyTanggal").value;
+  const jamClockIn = document.getElementById("dailyJam").value;
+  const lokasiKerja = document.getElementById("dailyLokasi").value.trim();
+  const pekerjaan = document.getElementById("dailyPekerjaan").value.trim();
+  const keterangan = document.getElementById("dailyKeterangan").value.trim();
+
+  if (!dailyFotoBase64) {
+    alert("Pilih 1 foto kegiatan geotagging dari galeri terlebih dahulu.");
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const record = {
+    sesi_id: `DAILY-${Date.now()}-${activeKru.kru_id}`,
+    jenis_form: "daily_report",
+    kru_id: activeKru.kru_id,
+    nama_kru: activeKru.nama,
+    tanggal,
+    jam_clock_in: jamClockIn,
+    lokasi_kerja: lokasiKerja,
+    pekerjaan,
+    keterangan,
+    tanggal_file_foto: dailyFotoLastModifiedStr,
+    foto_base64: dailyFotoBase64,
+    status_sync: "PENDING",
+    created_at: nowIso,
+    synced_at: null
+  };
+
+  await saveSesi(record);
+  document.getElementById("dailyLokasi").value = "";
+  document.getElementById("dailyPekerjaan").value = "";
+  document.getElementById("dailyKeterangan").value = "";
+  document.getElementById("dailyJam").value = getCurrentTimeStr();
+  dailyFotoInput.value = "";
+  dailyFotoBase64 = "";
+  dailyFotoLastModifiedStr = "";
+  dailyFotoPreview.classList.add("hidden");
+  dailyFotoMeta.textContent = "Pilih foto hasil aplikasi geotagging dari galeri HP.";
+  dailyFotoWarn.classList.add("hidden");
+
+  alert("Daily report tersimpan di perangkat (siap di-sync saat ada koneksi).");
+  renderQueue();
+});
+
 async function renderQueue() {
   const items = await getAllSesi();
   if (items.length === 0) {
@@ -398,6 +532,21 @@ async function renderQueue() {
   queueList.innerHTML = items
     .map((it) => {
       const statusCls = it.status_sync === "SYNCED" ? "status-synced" : "status-pending";
+
+      if (it.jenis_form === "daily_report") {
+        return `
+          <div class="queue-item">
+            <div>
+              <div><strong>${escapeHtml(it.tanggal || "-")}</strong> (${escapeHtml(it.jam_clock_in || "-")}) • Daily Report • ${escapeHtml(it.lokasi_kerja || "-")}</div>
+              <div style="color:#475569; font-size:12px;">
+                ${escapeHtml(it.kru_id || "")} (${escapeHtml(it.nama_kru || "")}) | ${escapeHtml(it.pekerjaan || "")}
+              </div>
+            </div>
+            <span class="${statusCls}">${escapeHtml(it.status_sync)}</span>
+          </div>
+        `;
+      }
+
       if (it.jenis_form === "cek_alat") {
         const jmlAlat = Array.isArray(it.alat) ? it.alat.length : 0;
         return `
