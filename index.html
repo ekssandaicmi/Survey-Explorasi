@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quick Log - Form Pengukuran & Cek Alat</title>
+  <title>Quick Log - Form Pengukuran, Cek Alat & Daily Report</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     body {
@@ -14,7 +14,7 @@
       color: #1f2937;
     }
     .container {
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
     }
     .topbar {
@@ -53,6 +53,7 @@
     }
     .tabs {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 14px;
     }
@@ -85,13 +86,18 @@
       font-weight: bold;
       margin-bottom: 4px;
     }
-    input, select {
+    input, select, textarea {
       width: 100%;
       box-sizing: border-box;
       padding: 8px 10px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       font-size: 14px;
+      font-family: Arial, sans-serif;
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
     }
     .titik-box {
       border: 1px solid #cbd5e1;
@@ -107,12 +113,23 @@
       margin-bottom: 8px;
     }
     .preview-img {
-      max-width: 220px;
-      max-height: 160px;
+      max-width: 240px;
+      max-height: 170px;
       margin-top: 8px;
       border-radius: 6px;
       border: 1px solid #cbd5e1;
       display: block;
+    }
+    .meta-note {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 4px;
+    }
+    .warn-note {
+      font-size: 12px;
+      color: #b45309;
+      font-weight: bold;
+      margin-top: 4px;
     }
     .btn {
       border: none;
@@ -168,6 +185,8 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .sync-controls {
       display: inline-flex;
@@ -192,6 +211,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
     }
     .status-synced {
       color: #15803d;
@@ -214,26 +234,22 @@
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
         <span id="netBadge" class="badge online">Online</span>
-        <button id="btnLogout" class="btn btn-secondary hidden" type="button">Ganti Kru</button>
+        <button id="btnLogout" class="btn btn-secondary hidden" type="button">Logout</button>
       </div>
     </div>
 
     <!-- Login Card -->
     <div id="loginSection" class="card">
       <h3 style="margin-top:0;">Login ID Kru</h3>
-      <div class="grid-2">
-        <div>
-          <label for="kruSelect">Pilih ID &amp; Nama Kru</label>
-          <select id="kruSelect"></select>
-        </div>
-        <div>
-          <label for="pinInput">PIN Kru</label>
-          <input id="pinInput" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
-        </div>
+      <div style="margin-bottom:12px;">
+        <label for="kruSelect">Pilih ID &amp; Nama Kru</label>
+        <select id="kruSelect"></select>
       </div>
-      <div style="margin-top:12px;">
-        <button id="btnLogin" class="btn btn-primary" type="button">Masuk ke Form</button>
+      <div style="margin-bottom:14px;">
+        <label for="pinInput">PIN</label>
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
       </div>
+      <button id="btnLogin" class="btn btn-primary" type="button">Login</button>
     </div>
 
     <!-- Main App Section -->
@@ -241,6 +257,7 @@
       <div class="tabs">
         <button id="tabPengukuran" class="tab-btn active" type="button">Form Pengukuran</button>
         <button id="tabCekAlat" class="tab-btn" type="button">Form Cek Alat</button>
+        <button id="tabDailyReport" class="tab-btn" type="button">Daily Report</button>
       </div>
 
       <!-- Panel Form Pengukuran -->
@@ -339,6 +356,48 @@
         </table>
 
         <button id="btnSimpanAlat" class="btn btn-primary" type="button">Simpan ke Antrean</button>
+      </div>
+
+      <!-- Panel Daily Report (Clock-In Kru + Foto Geotagging dari Galeri) -->
+      <div id="panelDailyReport" class="card hidden">
+        <h3 style="margin-top:0;">Daily Report Kru (Clock-In)</h3>
+        <form id="dailyReportForm">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label for="dailyTanggal">Tanggal</label>
+              <input id="dailyTanggal" type="date" required />
+            </div>
+            <div>
+              <label for="dailyJam">Jam Clock-In</label>
+              <input id="dailyJam" type="time" required />
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label for="dailyLokasi">Lokasi Kerja</label>
+            <input id="dailyLokasi" type="text" placeholder="Contoh: Blok / Hill / Area kerja tim" required />
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label for="dailyPekerjaan">Pekerjaan yang Dilakukan</label>
+            <textarea id="dailyPekerjaan" placeholder="Ringkasan tugas atau aktivitas harian kru..." required></textarea>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label for="dailyKeterangan">Keterangan</label>
+            <input id="dailyKeterangan" type="text" placeholder="Catatan tambahan (opsional)" />
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <label for="dailyFoto">Foto Kegiatan Geotagging (Pilih dari Galeri)</label>
+            <input id="dailyFoto" type="file" accept="image/*" required />
+            <div id="dailyFotoMeta" class="meta-note">Pilih foto hasil aplikasi geotagging dari galeri HP.</div>
+            <div id="dailyFotoWarn" class="warn-note hidden"></div>
+            <img id="dailyFotoPreview" class="preview-img hidden" alt="Preview foto daily report" />
+          </div>
+
+          <button type="submit" class="btn btn-primary">Simpan Daily Report</button>
+        </form>
       </div>
 
       <!-- Antrean & Sinkronisasi -->
