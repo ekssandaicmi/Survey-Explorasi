@@ -10,339 +10,319 @@ const KRU_LIST = [
   { kru_id: "KRU-06", nama: "Kru 6", pin: "1006" }
 ];
 
-// 2. IndexedDB Setup
-const DB_NAME = "QuickLogDB";
-const DB_VERSION = 1;
-const STORE_NAME = "sesi_pengukuran";
-
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "sesi_id" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function saveSesi(record) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function getAllSesi() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const req = tx.objectStore(STORE_NAME).getAll();
-    req.onsuccess = () => resolve(req.result.sort((a, b) => b.created_at.localeCompare(a.created_at)));
-    req.onerror = () => reject(req.error);
-  });
-}
-
-// 3. Kompresi Foto Agar Hemat Kuota & Cepat Terkirim
-function compressImage(file, maxWidth = 1280, quality = 0.72) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// 4. UI & State
-const loginSection = document.getElementById("loginSection");
-const formSection = document.getElementById("formSection");
-const kruSelect = document.getElementById("kruSelect");
-const pinInput = document.getElementById("pinInput");
-const kruInfo = document.getElementById("kruInfo");
-const btnLogout = document.getElementById("btnLogout");
-const netBadge = document.getElementById("netBadge");
-const titikContainer = document.getElementById("titikContainer");
-const queueList = document.getElementById("queueList");
+const DEFAULT_ALAT = [
+  { jenis_alat: "GPS Geodetic", kode_alat: "G1/SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
+  { jenis_alat: "Tripod", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" },
+  { jenis_alat: "Bipod", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" }
+];
 
 let activeKru = null;
-let titikCounter = 0;
+let isSyncing = false;
+let db = null;
 
-function updateNetworkBadge() {
-  const online = navigator.onLine;
-  netBadge.textContent = online ? "Online" : "Offline";
-  netBadge.className = `badge ${online ? "online" : "offline"}`;
+document.addEventListener("DOMContentLoaded", async () => {
+  db = await bukaDb();
+  initKruSelect();
+  setDefaultAlatDate();
+  renderDefaultAlatRows();
+  bindEvents();
+  updateNetBadge();
+  restoreSession();
+  await renderQueue();
+});
+
+function bukaDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("QuickLogDB", 1);
+    req.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains("antrean")) {
+        database.createObjectStore("antrean", { keyPath: "id_sesi" });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
 }
 
 function initKruSelect() {
-  kruSelect.innerHTML = KRU_LIST.map(
+  const sel = document.getElementById("selectKru");
+  sel.innerHTML = KRU_LIST.map(
     (k) => `<option value="${k.kru_id}">${k.kru_id} — ${k.nama}</option>`
   ).join("");
 }
 
-function setActiveKru(kru) {
-  activeKru = kru;
-  if (kru) {
-    localStorage.setItem("active_kru", JSON.stringify(kru));
-    kruInfo.textContent = `${kru.kru_id} (${kru.nama})`;
-    btnLogout.classList.remove("hidden");
-    loginSection.classList.add("hidden");
-    formSection.classList.remove("hidden");
-    if (!document.getElementById("tanggal").value) {
-      document.getElementById("tanggal").value = new Date().toISOString().slice(0, 10);
-    }
-    if (titikContainer.children.length === 0) {
-      addTitikRow();
-    }
-    renderQueue();
-  } else {
-    localStorage.removeItem("active_kru");
-    kruInfo.textContent = "Belum login";
-    btnLogout.classList.add("hidden");
-    loginSection.classList.remove("hidden");
-    formSection.classList.add("hidden");
+function setDefaultAlatDate() {
+  const tglInput = document.getElementById("alatTanggal");
+  if (tglInput && !tglInput.value) {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const dd = String(today.getDate()).padStart(2, "0");
+    tglInput.value = `${yyyy}-${mm}-${dd}`;
   }
 }
 
-function addTitikRow() {
-  titikCounter += 1;
-  const idx = titikCounter;
-  const div = document.createElement("div");
-  div.className = "titik-box";
-  div.dataset.titikId = idx;
-  div.innerHTML = `
-    <div class="titik-head">
-      <strong>Titik #${idx}</strong>
-      <button type="button" class="btn btn-danger btn-remove-titik">Hapus</button>
-    </div>
-    <div class="grid-2">
-      <div>
-        <label>Nama Titik</label>
-        <input type="text" class="t-nama" placeholder="Contoh: BM-01 / CP-A" required />
-      </div>
-      <div>
-        <label>Metode</label>
-        <select class="t-metode">
-          <option value="RTK">RTK</option>
-          <option value="Statik">Statik</option>
-          <option value="GPS Handheld">GPS Handheld</option>
-        </select>
-      </div>
-    </div>
-    <div class="grid-3" style="margin-top: 8px;">
-      <div>
-        <label>Jarak</label>
-        <input type="text" inputmode="decimal" class="t-jarak" placeholder="m" />
-      </div>
-      <div>
-        <label>Sudut</label>
-        <input type="text" inputmode="decimal" class="t-sudut" placeholder="deg / gon" />
-      </div>
-      <div>
-        <label>TP</label>
-        <input type="text" inputmode="decimal" class="t-tp" placeholder="Target/Prism" />
-      </div>
-    </div>
-    <div class="grid-2" style="margin-top: 8px;">
-      <div>
-        <label>Easting (m)</label>
-        <input type="text" inputmode="decimal" class="t-easting" placeholder="Koordinat X" />
-      </div>
-      <div>
-        <label>Northing (m)</label>
-        <input type="text" inputmode="decimal" class="t-northing" placeholder="Koordinat Y" />
-      </div>
-    </div>
-    <div style="margin-top: 8px;">
-      <label>Foto Per Titik</label>
-      <input type="file" accept="image/*" capture="environment" class="t-foto" />
-      <img class="preview-img hidden" alt="Preview foto titik" />
-    </div>
-    <div style="margin-top: 8px;">
-      <label>Keterangan</label>
-      <input type="text" class="t-ket" placeholder="Catatan kondisi patok/lokasi" />
-    </div>
-  `;
+function bindEvents() {
+  document.getElementById("btnLogin").addEventListener("click", handleLogin);
+  document.getElementById("btnGantiKru").addEventListener("click", handleLogout);
 
-  const fileInput = div.querySelector(".t-foto");
-  const imgPreview = div.querySelector(".preview-img");
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files[0];
-    if (!file) {
-      div.dataset.fotoBase64 = "";
-      imgPreview.classList.add("hidden");
-      return;
-    }
-    const compressed = await compressImage(file);
-    div.dataset.fotoBase64 = compressed;
-    imgPreview.src = compressed;
-    imgPreview.classList.remove("hidden");
-  });
+  document.getElementById("tabPengukuran").addEventListener("click", () => switchTab("pengukuran"));
+  document.getElementById("tabCekAlat").addEventListener("click", () => switchTab("alat"));
 
-  div.querySelector(".btn-remove-titik").addEventListener("click", () => {
-    if (titikContainer.children.length > 1) {
-      div.remove();
-    } else {
-      alert("Minimal harus ada 1 baris titik.");
-    }
-  });
+  document.getElementById("btnTambahAlat").addEventListener("click", () => addAlatRow());
+  document.getElementById("btnSimpanAlat").addEventListener("click", handleSimpanCekAlat);
+  document.getElementById("btnSync").addEventListener("click", jalankanSyncAntrean);
 
-  titikContainer.appendChild(div);
+  window.addEventListener("online", updateNetBadge);
+  window.addEventListener("offline", updateNetBadge);
 }
 
-document.getElementById("btnLogin").addEventListener("click", () => {
-  const kru = KRU_LIST.find((k) => k.kru_id === kruSelect.value);
-  if (!kru) return;
-  if (pinInput.value.trim() !== kru.pin) {
+function updateNetBadge() {
+  const badge = document.getElementById("netBadge");
+  if (!badge) return;
+  if (navigator.onLine) {
+    badge.textContent = "Online";
+    badge.style.background = "#dcfce7";
+    badge.style.color = "#166534";
+  } else {
+    badge.textContent = "Offline";
+    badge.style.background = "#fef3c7";
+    badge.style.color = "#92400e";
+  }
+}
+
+function handleLogin() {
+  const kruId = document.getElementById("selectKru").value;
+  const pin = document.getElementById("inputPin").value.trim();
+  const found = KRU_LIST.find((k) => k.kru_id === kruId && k.pin === pin);
+
+  if (!found) {
     alert("PIN kru salah.");
     return;
   }
-  pinInput.value = "";
-  setActiveKru(kru);
-});
 
-btnLogout.addEventListener("click", () => setActiveKru(null));
-document.getElementById("btnAddTitik").addEventListener("click", addTitikRow);
+  activeKru = found;
+  sessionStorage.setItem("activeKru", JSON.stringify(found));
+  document.getElementById("alatNama").value = found.nama;
+  showLoggedInUI();
+}
 
-document.getElementById("surveyForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
+function restoreSession() {
+  const saved = sessionStorage.getItem("activeKru");
+  if (!saved) return;
+  try {
+    activeKru = JSON.parse(saved);
+    if (activeKru && activeKru.kru_id) {
+      document.getElementById("alatNama").value = activeKru.nama || "";
+      showLoggedInUI();
+    }
+  } catch (e) {
+    activeKru = null;
+  }
+}
+
+function handleLogout() {
+  activeKru = null;
+  sessionStorage.removeItem("activeKru");
+  document.getElementById("inputPin").value = "";
+  document.getElementById("loginSection").style.display = "block";
+  document.getElementById("appSection").style.display = "none";
+  document.getElementById("btnGantiKru").style.display = "none";
+  document.getElementById("kruBadge").textContent = "Belum login";
+}
+
+function showLoggedInUI() {
+  document.getElementById("loginSection").style.display = "none";
+  document.getElementById("appSection").style.display = "block";
+  document.getElementById("btnGantiKru").style.display = "inline-block";
+  document.getElementById("kruBadge").textContent = `${activeKru.kru_id} (${activeKru.nama})`;
+}
+
+function switchTab(tabName) {
+  const isAlat = tabName === "alat";
+  document.getElementById("tabPengukuran").classList.toggle("active", !isAlat);
+  document.getElementById("tabCekAlat").classList.toggle("active", isAlat);
+  document.getElementById("panelPengukuran").style.display = isAlat ? "none" : "block";
+  document.getElementById("panelCekAlat").style.display = isAlat ? "block" : "none";
+}
+
+function renderDefaultAlatRows() {
+  const tbody = document.getElementById("alatTableBody");
+  tbody.innerHTML = "";
+  DEFAULT_ALAT.forEach((item) => addAlatRow(item));
+}
+
+function addAlatRow(data = {}) {
+  const tbody = document.getElementById("alatTableBody");
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="row-no" style="text-align:center;"></td>
+    <td><input type="text" class="inp-jenis" value="${escapeAttr(data.jenis_alat || "")}" placeholder="Jenis alat" /></td>
+    <td><input type="text" class="inp-kode" value="${escapeAttr(data.kode_alat || "")}" placeholder="No. Seri / Kode" /></td>
+    <td><input type="number" min="1" class="inp-jumlah" value="${escapeAttr(data.jumlah || "1")}" /></td>
+    <td><input type="text" class="inp-kelengkapan" value="${escapeAttr(data.kelengkapan || "")}" placeholder="Kelengkapan" /></td>
+    <td><input type="text" class="inp-keterangan" value="${escapeAttr(data.keterangan || "")}" placeholder="Keterangan" /></td>
+    <td style="text-align:center;"><button type="button" class="btn-danger btn-del-row">X</button></td>
+  `;
+  tr.querySelector(".btn-del-row").addEventListener("click", () => {
+    tr.remove();
+    refreshRowNumbers();
+  });
+  tbody.appendChild(tr);
+  refreshRowNumbers();
+}
+
+function refreshRowNumbers() {
+  const rows = document.querySelectorAll("#alatTableBody tr");
+  rows.forEach((tr, idx) => {
+    tr.querySelector(".row-no").textContent = String(idx + 1);
+  });
+}
+
+async function handleSimpanCekAlat() {
   if (!activeKru) return;
 
-  const titikRows = [...titikContainer.querySelectorAll(".titik-box")].map((box, index) => ({
-    no: index + 1,
-    nama_titik: box.querySelector(".t-nama").value.trim(),
-    metode: box.querySelector(".t-metode").value,
-    jarak: box.querySelector(".t-jarak").value.trim(),
-    sudut: box.querySelector(".t-sudut").value.trim(),
-    tp: box.querySelector(".t-tp").value.trim(),
-    easting: box.querySelector(".t-easting").value.trim(),
-    northing: box.querySelector(".t-northing").value.trim(),
-    foto_base64: box.dataset.fotoBase64 || "",
-    keterangan: box.querySelector(".t-ket").value.trim()
-  }));
+  const nama = document.getElementById("alatNama").value.trim();
+  const tanggal = document.getElementById("alatTanggal").value;
+  const lokasiPekerjaan = document.getElementById("alatLokasi").value.trim();
+  const status = document.getElementById("alatStatus").value;
 
-  const nowIso = new Date().toISOString();
-  const record = {
-    sesi_id: `SESI-${Date.now()}-${activeKru.kru_id}`,
-    kru_id: activeKru.kru_id,
-    nama_kru: activeKru.nama,
-    tanggal: document.getElementById("tanggal").value,
-    site: document.getElementById("site").value.trim(),
-    hill: document.getElementById("hill").value.trim(),
-    tp_dh: document.getElementById("tpDh").value.trim(),
-    base_kode: document.getElementById("baseKode").value.trim(),
-    ta: document.getElementById("ta").value.trim(),
-    ti: document.getElementById("ti").value.trim(),
-    titik: titikRows,
-    status_sync: "PENDING",
-    created_at: nowIso,
-    synced_at: null
-  };
+  const rows = Array.from(document.querySelectorAll("#alatTableBody tr"));
+  const alatList = rows
+    .map((tr, idx) => ({
+      no: idx + 1,
+      jenis_alat: tr.querySelector(".inp-jenis").value.trim(),
+      kode_alat: tr.querySelector(".inp-kode").value.trim(),
+      jumlah: tr.querySelector(".inp-jumlah").value.trim(),
+      kelengkapan: tr.querySelector(".inp-kelengkapan").value.trim(),
+      keterangan: tr.querySelector(".inp-keterangan").value.trim()
+    }))
+    .filter((item) => item.jenis_alat || item.kode_alat || item.kelengkapan || item.keterangan);
 
-  await saveSesi(record);
-  titikContainer.innerHTML = "";
-  titikCounter = 0;
-  addTitikRow();
-  alert("Data tersimpan di perangkat (siap di-sync saat ada koneksi).");
-  renderQueue();
-});
-
-async function renderQueue() {
-  const items = await getAllSesi();
-  if (items.length === 0) {
-    queueList.innerHTML = `<p style="color:#64748b; margin:0;">Belum ada data tersimpan.</p>`;
+  if (alatList.length === 0) {
+    alert("Isi minimal satu baris alat.");
     return;
   }
-  queueList.innerHTML = items
-    .map((it) => {
-      const fotoCount = it.titik.filter((t) => t.foto_base64).length;
-      const statusCls = it.status_sync === "SYNCED" ? "status-synced" : "status-pending";
+
+  const record = {
+    id_sesi: "ALAT-" + Date.now(),
+    jenis_form: "cek_alat",
+    kru_id: activeKru.kru_id,
+    nama: nama || activeKru.nama,
+    tanggal,
+    lokasi_pekerjaan: lokasiPekerjaan,
+    status,
+    alat: alatList,
+    sync_status: "PENDING"
+  };
+
+  await simpanKeAntrean(record);
+  renderDefaultAlatRows();
+  await renderQueue();
+}
+
+function simpanKeAntrean(record) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("antrean", "readwrite");
+    tx.objectStore("antrean").put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function ambilSemuaAntrean() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("antrean", "readonly");
+    const req = tx.objectStore("antrean").getAll();
+    req.onsuccess = (e) => resolve(e.target.result || []);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function renderQueue() {
+  const listEl = document.getElementById("queueList");
+  const items = await ambilSemuaAntrean();
+  items.sort((a, b) => String(b.id_sesi).localeCompare(String(a.id_sesi)));
+
+  if (items.length === 0) {
+    listEl.innerHTML = `<div style="color:#64748b; font-size:13px;">Belum ada data antrean.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map((item) => {
+      const isAlat = item.jenis_form === "cek_alat";
+      const judul = isAlat
+        ? `${escapeHtml(item.tanggal || "")} • ${escapeHtml(item.lokasi_pekerjaan || "Site Sandai")} • <strong>${escapeHtml(item.status || "")}</strong>`
+        : `${escapeHtml(item.id_sesi)} • Pengukuran`;
+      const sub = isAlat
+        ? `${escapeHtml(item.kru_id || "")} (${escapeHtml(item.nama || "")}) | ${item.alat ? item.alat.length : 0} item alat`
+        : escapeHtml(item.kru_id || "");
+      const badgeClass = item.sync_status === "SYNCED" ? "status-synced" : "status-pending";
+      const badgeText = item.sync_status === "SYNCED" ? "SYNCED" : "PENDING";
+
       return `
         <div class="queue-item">
           <div>
-            <div><strong>${it.tanggal}</strong> • ${it.site || "-"} • Hill: ${it.hill || "-"}</div>
-            <div style="color:#475569; font-size:12px;">
-              ${it.kru_id} (${it.nama_kru}) | Base: ${it.base_kode || "-"} | ${it.titik.length} titik (${fotoCount} foto)
-            </div>
+            <div style="font-size:14px;">${judul}</div>
+            <div style="font-size:12px; color:#475569;">${sub}</div>
           </div>
-          <span class="${statusCls}">${it.status_sync}</span>
+          <span class="${badgeClass}">${badgeText}</span>
         </div>
       `;
     })
     .join("");
 }
 
-document.getElementById("btnSync").addEventListener("click", async () => {
+async function jalankanSyncAntrean() {
+  if (isSyncing) return;
   if (!navigator.onLine) {
-    alert("Masih offline. Sambungkan ke internet/Wi-Fi dulu untuk sync.");
-    return;
-  }
-  if (!SYNC_ENDPOINT) {
-    alert("SYNC_ENDPOINT belum diisi. Sementara data aman di IndexedDB dan bisa di-Export JSON.");
-    return;
-  }
-  const items = await getAllSesi();
-  const pending = items.filter((i) => i.status_sync !== "SYNCED");
-  if (pending.length === 0) {
-    alert("Semua data sudah tersinkronisasi.");
+    alert("Tidak ada koneksi internet.");
     return;
   }
 
-  for (const item of pending) {
-    const res = await fetch(SYNC_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(item)
-    });
-    if (res.ok) {
-      item.status_sync = "SYNCED";
-      item.synced_at = new Date().toISOString();
-      await saveSesi(item);
+  isSyncing = true;
+  const btnSync = document.getElementById("btnSync");
+  const spinner = document.getElementById("syncSpinner");
+  if (btnSync) btnSync.disabled = true;
+  if (spinner) spinner.style.display = "inline-block";
+
+  try {
+    const items = await ambilSemuaAntrean();
+    const pendingItems = items.filter((item) => item.sync_status !== "SYNCED");
+
+    for (const item of pendingItems) {
+      const resp = await fetch(SYNC_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(item)
+      });
+      const result = await resp.json();
+      if (result && result.ok) {
+        item.sync_status = "SYNCED";
+        if (result.pdf_url) item.pdf_url = result.pdf_url;
+        await simpanKeAntrean(item);
+      }
     }
+    await renderQueue();
+  } catch (err) {
+    console.error("Sync error:", err);
+  } finally {
+    isSyncing = false;
+    if (btnSync) btnSync.disabled = false;
+    if (spinner) spinner.style.display = "none";
   }
-  renderQueue();
-  alert("Proses sync selesai.");
-});
-
-document.getElementById("btnExportJson").addEventListener("click", async () => {
-  const items = await getAllSesi();
-  const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `quick-log-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-});
-
-// Init
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
-window.addEventListener("online", updateNetworkBadge);
-window.addEventListener("offline", updateNetworkBadge);
-updateNetworkBadge();
-initKruSelect();
 
-const savedKru = localStorage.getItem("active_kru");
-if (savedKru) {
-  setActiveKru(JSON.parse(savedKru));
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str);
 }
