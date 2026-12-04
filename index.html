@@ -3,164 +3,286 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quick Log - Form Pengukuran Harian</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <title>Quick Log - Form Pengukuran & Cek Alat</title>
+  <link rel="manifest" href="./manifest.json" />
   <style>
-    :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --primary: #0f172a;
-      --accent: #0284c7;
-      --ok: #15803d;
-      --warn: #b45309;
-      --border: #cbd5e1;
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 16px;
+      color: #1f2937;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--primary); padding-bottom: 40px; }
-    header {
-      background: var(--primary); color: #fff; padding: 14px 16px;
-      position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
     }
-    .badge { font-size: 12px; padding: 4px 8px; border-radius: 999px; font-weight: 600; }
-    .online { background: #dcfce7; color: var(--ok); }
-    .offline { background: #fef3c7; color: var(--warn); }
-    .container { max-width: 720px; margin: 14px auto; padding: 0 12px; }
+    .topbar {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 18px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .badge-online {
+      background: #dcfce7;
+      color: #166534;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+    }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      background: #fff;
+      border-radius: 8px;
+      padding: 18px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      margin-bottom: 16px;
     }
-    h2, h3 { margin: 0 0 10px; font-size: 16px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    @media (max-width: 540px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
-    input, select, textarea {
-      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
-      font-size: 14px; background: #fff;
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
     }
-    .titik-box {
-      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
-      margin-bottom: 10px; background: #f8fafc;
+    .tab-btn {
+      padding: 9px 14px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
     }
-    .titik-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .btn {
-      border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px;
-      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    .tab-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #0284c7;
     }
-    .btn-primary { background: var(--accent); color: #fff; width: 100%; }
-    .btn-dark { background: var(--primary); color: #fff; }
-    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--border); }
-    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 12px; }
-    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .preview-img { max-width: 100%; max-height: 160px; border-radius: 6px; margin-top: 6px; display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .btn-primary {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-danger {
+      background: #fee2e2;
+      color: #991b1b;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-dark {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-dark:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    table.alat-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      margin-bottom: 12px;
+    }
+    table.alat-table th,
+    table.alat-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px;
+      font-size: 13px;
+    }
+    table.alat-table th {
+      background: #f1f5f9;
+    }
+    .sync-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .sync-btn-wrap {
+      display: inline-flex;
+      align-items: center;
+    }
+    .sync-spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(15, 23, 42, 0.2);
+      border-top-color: #0284c7;
+      border-radius: 50%;
+      animation: putarSpinner 0.7s linear infinite;
+      margin-left: 8px;
+    }
+    @keyframes putarSpinner {
+      to { transform: rotate(360deg); }
+    }
     .queue-item {
-      border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex;
-      justify-content: space-between; align-items: center; gap: 8px; font-size: 13px;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .queue-item:first-child { border-top: none; }
-    .status-pending { color: var(--warn); font-weight: 700; }
-    .status-synced { color: var(--ok); font-weight: 700; }
-    .hidden { display: none; }
+    .status-synced {
+      color: #15803d;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .status-pending {
+      color: #b45309;
+      font-weight: bold;
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <strong>QUICK LOG SURVEY</strong>
-      <div id="kruInfo" style="font-size: 12px; opacity: 0.85;">Belum login</div>
-    </div>
-    <div style="display: flex; gap: 8px; align-items: center;">
-      <span id="netBadge" class="badge offline">Offline</span>
-      <button id="btnLogout" class="btn btn-danger hidden" type="button">Ganti Kru</button>
-    </div>
-  </header>
-
   <div class="container">
-    <!-- LOGIN ID KRU -->
-    <section id="loginSection" class="card">
-      <h2>Login ID Kru</h2>
-      <label for="kruSelect">Pilih ID & Nama Kru (6 Kru)</label>
-      <select id="kruSelect"></select>
-      <div style="margin-top: 10px;">
-        <label for="pinInput">PIN Kru</label>
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="Contoh: 1001" />
+    <div class="topbar">
+      <div>
+        <div style="font-weight:bold; font-size:16px;">QUICK LOG SURVEY</div>
+        <div id="kruBadge" style="font-size:12px; opacity:0.85;">Belum login</div>
       </div>
-      <div class="row-actions">
-        <button id="btnLogin" class="btn btn-primary" type="button">Masuk ke Form</button>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="netBadge" class="badge-online">Online</span>
+        <button id="btnGantiKru" class="btn-secondary" type="button" style="display:none;">Ganti Kru</button>
       </div>
-    </section>
+    </div>
 
-    <!-- FORM PENGUKURAN HARIAN -->
-    <section id="formSection" class="hidden">
-      <form id="surveyForm" class="card">
-        <h2>Form Pengukuran Harian</h2>
+    <!-- Login Card -->
+    <div id="loginSection" class="card">
+      <h3 style="margin-top:0;">Login ID Kru</h3>
+      <div class="grid-2">
+        <div>
+          <label for="selectKru">Pilih ID &amp; Nama Kru</label>
+          <select id="selectKru"></select>
+        </div>
+        <div>
+          <label for="inputPin">PIN Kru</label>
+          <input id="inputPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" />
+        </div>
+      </div>
+      <button id="btnLogin" class="btn-primary" type="button">Masuk ke Form</button>
+    </div>
 
+    <!-- Main App Section -->
+    <div id="appSection" style="display:none;">
+      <div class="tabs">
+        <button id="tabPengukuran" class="tab-btn active" type="button">Form Pengukuran</button>
+        <button id="tabCekAlat" class="tab-btn" type="button">Form Cek Alat</button>
+      </div>
+
+      <!-- Panel Form Pengukuran -->
+      <div id="panelPengukuran" class="card">
+        <h3 style="margin-top:0;">Form Pengukuran</h3>
+        <p style="margin-bottom:0; color:#475569; font-size:13px;">
+          Gunakan panel form pengukuran yang sudah ada di proyek kamu, lalu simpan ke antrean yang sama.
+        </p>
+      </div>
+
+      <!-- Panel Form Cek Alat -->
+      <div id="panelCekAlat" class="card" style="display:none;">
+        <h3 style="margin-top:0;">Form Pengecekan Alat — Site Sandai</h3>
         <div class="grid-2">
           <div>
-            <label for="tanggal">Tanggal</label>
-            <input id="tanggal" type="date" required />
+            <label for="alatNama">Nama</label>
+            <input id="alatNama" type="text" placeholder="Nama petugas / kru" />
           </div>
           <div>
-            <label for="site">Site</label>
-            <input id="site" type="text" placeholder="Contoh: Sandai / Blok A" required />
+            <label for="alatTanggal">Tanggal</label>
+            <input id="alatTanggal" type="date" />
+          </div>
+          <div>
+            <label for="alatLokasi">Lokasi Pekerjaan</label>
+            <input id="alatLokasi" type="text" placeholder="Contoh: Blok / Hill / Site Sandai" />
+          </div>
+          <div>
+            <label for="alatStatus">Status</label>
+            <select id="alatStatus">
+              <option value="Keluar">Keluar</option>
+              <option value="Masuk">Masuk</option>
+            </select>
           </div>
         </div>
 
-        <div class="grid-2" style="margin-top: 10px;">
-          <div>
-            <label for="hill">Hill</label>
-            <input id="hill" type="text" placeholder="Contoh: Hill 04" />
-          </div>
-          <div>
-            <label for="tpDh">TP / DH</label>
-            <input id="tpDh" type="text" placeholder="Contoh: TP-12 / DH-05" />
-          </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+          <label style="margin:0;">Daftar Alat</label>
+          <button id="btnTambahAlat" class="btn-secondary" type="button">+ Tambah Baris</button>
         </div>
 
-        <div class="grid-3" style="margin-top: 10px;">
-          <div>
-            <label for="baseKode">Base (S1–S4 / Lainnya)</label>
-            <input id="baseKode" type="text" placeholder="Contoh: S1" />
-          </div>
-          <div>
-            <label for="ta">TA (Tinggi Alat)</label>
-            <input id="ta" type="text" inputmode="decimal" placeholder="Contoh: 1.450" />
-          </div>
-          <div>
-            <label for="ti">TI (Tinggi Target/Rover)</label>
-            <input id="ti" type="text" inputmode="decimal" placeholder="Contoh: 1.600" />
-          </div>
-        </div>
+        <table class="alat-table">
+          <thead>
+            <tr>
+              <th style="width:42px;">No</th>
+              <th>Jenis Alat</th>
+              <th style="width:155px;">No. Seri / Kode Alat</th>
+              <th style="width:75px;">Jumlah</th>
+              <th style="width:140px;">Kelengkapan</th>
+              <th style="width:145px;">Keterangan</th>
+              <th style="width:56px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="alatTableBody"></tbody>
+        </table>
 
-        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
-
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <h3 style="margin: 0;">Daftar Titik & Foto Per Titik</h3>
-          <button id="btnAddTitik" class="btn btn-outline" type="button">+ Tambah Titik</button>
-        </div>
-
-        <div id="titikContainer"></div>
-
-        <div class="row-actions" style="margin-top: 14px;">
-          <button type="submit" class="btn btn-primary">Simpan ke Antrean (Offline/Online)</button>
-        </div>
-      </form>
-
-      <!-- ANTREAN & RIWAYAT SINKRONISASI -->
-      <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <h2 style="margin: 0;">Antrean Data & Sinkronisasi</h2>
-          <div style="display: flex; gap: 8px;">
-            <button id="btnSync" class="btn btn-dark" type="button">Sync Sekarang</button>
-            <button id="btnExportJson" class="btn btn-outline" type="button">Export JSON</button>
-          </div>
-        </div>
-        <div id="queueList" style="margin-top: 10px;">Memuat data...</div>
+        <button id="btnSimpanAlat" class="btn-primary" type="button">Simpan ke Antrean</button>
       </div>
-    </section>
+
+      <!-- Antrean & Sinkronisasi -->
+      <div class="card">
+        <div class="sync-row">
+          <h3 style="margin:0;">Antrean Data &amp; Sinkronisasi</h3>
+          <div class="sync-btn-wrap">
+            <button id="btnSync" class="btn-dark" type="button">Sync Sekarang</button>
+            <span id="syncSpinner" class="sync-spinner" style="display:none;" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div id="queueList"></div>
+      </div>
+    </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
