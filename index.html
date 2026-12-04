@@ -6,11 +6,24 @@
   <title>Quick Log - Form Pengukuran, Cek Alat & Daily Report</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
+    :root {
+      --bg-image: url("./bg-topography.jpg");
+    }
     body {
       font-family: Arial, sans-serif;
-      background: #f4f6f9;
+      background-color: #090d16;
+      background-image: linear-gradient(rgba(9, 13, 22, 0.58), rgba(9, 13, 22, 0.72)), var(--bg-image);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
       margin: 0;
       padding: 16px;
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    body.logged-in {
+      background-color: #f4f6f9;
+      background-image: none;
       color: #1f2937;
     }
     .container {
@@ -18,14 +31,27 @@
       margin: 0 auto;
     }
     .topbar {
-      background: #0f172a;
+      background: rgba(11, 16, 29, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
       color: #fff;
       padding: 14px 18px;
-      border-radius: 8px;
+      border-radius: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .topbar-title {
+      font-weight: bold;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+    }
+    .topbar-sub {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 2px;
     }
     .badge {
       padding: 4px 10px;
@@ -44,12 +70,84 @@
     .hidden {
       display: none !important;
     }
+
+    /* Kartu Login Dark Glassmorphism */
+    .login-card {
+      max-width: 400px;
+      margin: 36px auto 24px auto;
+      padding: 28px 26px;
+      border-radius: 16px;
+      background: linear-gradient(155deg, rgba(109, 40, 217, 0.42), rgba(15, 23, 42, 0.82));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      color: #ffffff;
+    }
+    .login-heading {
+      margin: 0 0 20px 0;
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .login-field {
+      margin-bottom: 14px;
+    }
+    .login-label {
+      display: block;
+      font-size: 12px;
+      font-weight: bold;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+      letter-spacing: 0.2px;
+    }
+    .login-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.45);
+      color: #ffffff;
+      font-size: 14px;
+      outline: none;
+    }
+    .login-input option {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .login-input::placeholder {
+      color: rgba(241, 245, 249, 0.72);
+    }
+    .login-input:focus {
+      border-color: #c4b5fd;
+      background: rgba(15, 23, 42, 0.65);
+    }
+    .btn-login-pill {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: none;
+      background: #ffffff;
+      color: #1e1b4b;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-login-pill:hover {
+      background: #f1f5f9;
+    }
+
+    /* Card & Form Utama Setelah Login */
     .card {
       background: #fff;
       border-radius: 8px;
       padding: 18px;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
       margin-bottom: 16px;
+      color: #1f2937;
     }
     .tabs {
       display: flex;
@@ -64,6 +162,7 @@
       border-radius: 6px;
       cursor: pointer;
       font-weight: bold;
+      color: #1f2937;
     }
     .tab-btn.active {
       background: #0284c7;
