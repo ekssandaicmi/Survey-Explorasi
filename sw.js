@@ -1,4 +1,4 @@
-const CACHE_NAME = "quicklog-survey-v4";
+const CACHE_NAME = "quicklog-survey-v5";
 const ASSETS = [
   "./",
   "./index.html",
