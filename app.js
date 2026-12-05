@@ -1,15 +1,5 @@
 const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2NYDX9lTmSrOZ6AHv7qqCbMoB35wfLSeu7YYfHKcSQezOl0QGhpBwg/exec";
 
-// Fallback daftar nama kru (tanpa PIN) jika perangkat pertama kali dibuka saat offline
-const FALLBACK_KRU_LIST = [
-  { kru_id: "Jeri_eks", nama: "Jeri" },
-  { kru_id: "Herli_eks", nama: "Herli" },
-  { kru_id: "Hariyadi_eks", nama: "Yadi" },
-  { kru_id: "Asram_eks", nama: "Asram" },
-  { kru_id: "Dimas_eks", nama: "Dimas" },
-  { kru_id: "KRU-06", nama: "Kru 6" }
-];
-
 // Baris awal Form Cek Alat
 const DEFAULT_ALAT = [
   { jenis_alat: "GPS Geodetic", kode_alat: "G1/SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
@@ -17,7 +7,7 @@ const DEFAULT_ALAT = [
   { jenis_alat: "Bipod", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" }
 ];
 
-// 2. IndexedDB Setup
+// IndexedDB Setup
 const DB_NAME = "QuickLogDB";
 const DB_VERSION = 1;
 const STORE_NAME = "sesi_pengukuran";
@@ -60,7 +50,7 @@ async function getAllSesi() {
   });
 }
 
-// 3. Kompresi Foto (tetap menjaga keterbacaan watermark geotagging)
+// Kompresi Foto
 function compressImage(file, maxWidth = 1400, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -83,11 +73,12 @@ function compressImage(file, maxWidth = 1400, quality = 0.78) {
   });
 }
 
-// 4. UI & State
+// UI & State
 const loginSection = document.getElementById("loginSection");
 const formSection = document.getElementById("formSection");
-const kruSelect = document.getElementById("kruSelect");
+const kruInput = document.getElementById("kruInput");
 const pinInput = document.getElementById("pinInput");
+const btnLogin = document.getElementById("btnLogin");
 const kruInfo = document.getElementById("kruInfo");
 const btnLogout = document.getElementById("btnLogout");
 const netBadge = document.getElementById("netBadge");
@@ -104,6 +95,7 @@ const dailyFotoWarn = document.getElementById("dailyFotoWarn");
 let activeKru = null;
 let titikCounter = 0;
 let isSyncing = false;
+let isLoggingIn = false;
 let dailyFotoBase64 = "";
 let dailyFotoLastModifiedStr = "";
 
@@ -137,12 +129,6 @@ function updateNetworkBadge() {
   const online = navigator.onLine;
   netBadge.textContent = online ? "Online" : "Offline";
   netBadge.className = `badge ${online ? "online" : "offline"}`;
-}
-
-function initKruSelect() {
-  kruSelect.innerHTML = KRU_LIST.map(
-    (k) => `<option value="${k.kru_id}">${k.kru_id} — ${k.nama}</option>`
-  ).join("");
 }
 
 function switchTab(tabName) {
@@ -356,15 +342,60 @@ document.getElementById("dailyTanggal").addEventListener("change", (e) => {
   checkDailyFotoDateWarning(dailyFotoLastModifiedStr, e.target.value);
 });
 
-document.getElementById("btnLogin").addEventListener("click", () => {
-  const kru = KRU_LIST.find((k) => k.kru_id === kruSelect.value);
-  if (!kru) return;
-  if (pinInput.value.trim() !== kru.pin) {
-    alert("PIN salah.");
+// Login via Input Manual Username (kru_id) + PIN ke Server
+async function handleLogin() {
+  if (isLoggingIn) return;
+
+  const username = kruInput.value.trim();
+  const pin = pinInput.value.trim();
+  if (!username || !pin) {
+    alert("Masukkan Username dan PIN.");
     return;
   }
-  pinInput.value = "";
-  setActiveKru(kru);
+
+  if (!navigator.onLine) {
+    alert("Login pertama kali membutuhkan koneksi internet untuk verifikasi Username & PIN.");
+    return;
+  }
+
+  isLoggingIn = true;
+  btnLogin.disabled = true;
+  btnLogin.textContent = "Memverifikasi...";
+
+  try {
+    const res = await fetch(SYNC_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "login",
+        kru_id: username,
+        pin: pin
+      })
+    });
+    const result = await res.json();
+    if (!result || !result.ok || !result.kru) {
+      alert((result && result.error) || "Username atau PIN salah.");
+      return;
+    }
+
+    pinInput.value = "";
+    setActiveKru(result.kru);
+  } catch (err) {
+    console.error("Login error:", err);
+    alert("Gagal terhubung ke server verifikasi. Periksa koneksi internet.");
+  } finally {
+    isLoggingIn = false;
+    btnLogin.disabled = false;
+    btnLogin.textContent = "Login";
+  }
+}
+
+btnLogin.addEventListener("click", handleLogin);
+pinInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    handleLogin();
+  }
 });
 
 btnLogout.addEventListener("click", async () => {
@@ -525,7 +556,7 @@ document.getElementById("dailyReportForm").addEventListener("submit", async (e) 
 async function renderQueue() {
   const items = await getAllSesi();
   if (items.length === 0) {
-    queueList.innerHTML = `<p style="color:#64748b; margin:0;">Belum ada data tersimpan.</p>`;
+    queueList.innerHTML = `<p style="color:#94a3b8; margin:0;">Belum ada data tersimpan.</p>`;
     return;
   }
 
@@ -538,7 +569,7 @@ async function renderQueue() {
           <div class="queue-item">
             <div>
               <div><strong>${escapeHtml(it.tanggal || "-")}</strong> (${escapeHtml(it.jam_clock_in || "-")}) • Daily Report • ${escapeHtml(it.lokasi_kerja || "-")}</div>
-              <div style="color:#475569; font-size:12px;">
+              <div style="color:#94a3b8; font-size:12px;">
                 ${escapeHtml(it.kru_id || "")} (${escapeHtml(it.nama_kru || "")}) | ${escapeHtml(it.pekerjaan || "")}
               </div>
             </div>
@@ -553,7 +584,7 @@ async function renderQueue() {
           <div class="queue-item">
             <div>
               <div><strong>${escapeHtml(it.tanggal || "-")}</strong> • Cek Alat: <strong>${escapeHtml(it.status || "-")}</strong> • ${escapeHtml(it.lokasi_pekerjaan || "Site Sandai")}</div>
-              <div style="color:#475569; font-size:12px;">
+              <div style="color:#94a3b8; font-size:12px;">
                 ${escapeHtml(it.kru_id || "")} (${escapeHtml(it.nama || it.nama_kru || "")}) | ${jmlAlat} item alat
               </div>
             </div>
@@ -568,7 +599,7 @@ async function renderQueue() {
         <div class="queue-item">
           <div>
             <div><strong>${escapeHtml(it.tanggal || "-")}</strong> • ${escapeHtml(it.site || "-")} • Hill: ${escapeHtml(it.hill || "-")}</div>
-            <div style="color:#475569; font-size:12px;">
+            <div style="color:#94a3b8; font-size:12px;">
               ${escapeHtml(it.kru_id || "")} (${escapeHtml(it.nama_kru || "")}) | Base: ${escapeHtml(it.base_kode || "-")} | ${titikCount} titik (${fotoCount} foto)
             </div>
           </div>
@@ -633,7 +664,7 @@ document.getElementById("btnExportJson").addEventListener("click", async () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `quick-log-${getTodayStr()}.json`;
+  a.download = `integrated-monitoring-survey-${getTodayStr()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -657,7 +688,6 @@ if ("serviceWorker" in navigator) {
 window.addEventListener("online", updateNetworkBadge);
 window.addEventListener("offline", updateNetworkBadge);
 updateNetworkBadge();
-initKruSelect();
 
 const savedKru = localStorage.getItem("active_kru");
 if (savedKru) {
