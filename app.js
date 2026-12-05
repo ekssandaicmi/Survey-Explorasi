@@ -1,13 +1,13 @@
 const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2NYDX9lTmSrOZ6AHv7qqCbMoB35wfLSeu7YYfHKcSQezOl0QGhpBwg/exec";
 
-// 1. Konfigurasi 6 Kru (silakan sesuaikan ID, Nama, dan PIN)
-const KRU_LIST = [
-  { kru_id: "Jeri", nama: "Jeri", pin: "0057" },
-  { kru_id: "Herliansyah", nama: "Herli", pin: "0194" },
-  { kru_id: "Hariyadi", nama: "Hariyadi", pin: "0213" },
-  { kru_id: "Asram", nama: "Asram", pin: "0212" },
-  { kru_id: "Dimas", nama: "Dimas", pin: "1057" },
-  { kru_id: "KRU-06", nama: "Kru 6", pin: "1006" }
+// Fallback daftar nama kru (tanpa PIN) jika perangkat pertama kali dibuka saat offline
+const FALLBACK_KRU_LIST = [
+  { kru_id: "Jeri_eks", nama: "Jeri" },
+  { kru_id: "Herli_eks", nama: "Herli" },
+  { kru_id: "Hariyadi_eks", nama: "Yadi" },
+  { kru_id: "Asram_eks", nama: "Asram" },
+  { kru_id: "Dimas_eks", nama: "Dimas" },
+  { kru_id: "KRU-06", nama: "Kru 6" }
 ];
 
 // Baris awal Form Cek Alat
