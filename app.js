@@ -279,12 +279,12 @@ function addAlatRow(data = {}) {
   const tr = document.createElement("tr");
   tr.innerHTML = `
     <td class="row-no" style="text-align:center;"></td>
-    <td><input type="text" class="inp-jenis" value="${escapeAttr(data.jenis_alat || "")}" placeholder="Jenis alat" /></td>
-    <td><input type="text" class="inp-kode" value="${escapeAttr(data.kode_alat || "")}" placeholder="No. Seri / Kode" /></td>
-    <td><input type="number" min="1" class="inp-jumlah" value="${escapeAttr(data.jumlah || "1")}" /></td>
-    <td><input type="text" class="inp-kelengkapan" value="${escapeAttr(data.kelengkapan || "")}" placeholder="Kelengkapan" /></td>
-    <td><input type="text" class="inp-keterangan" value="${escapeAttr(data.keterangan || "")}" placeholder="Keterangan" /></td>
-    <td style="text-align:center;"><button type="button" class="btn btn-danger btn-del-row">X</button></td>
+    <td data-label="Jenis Alat"><input type="text" class="inp-jenis" value="${escapeAttr(data.jenis_alat || "")}" placeholder="Jenis alat" /></td>
+    <td data-label="No. Seri / Kode Alat"><input type="text" class="inp-kode" value="${escapeAttr(data.kode_alat || "")}" placeholder="No. Seri / Kode" /></td>
+    <td data-label="Jumlah"><input type="number" min="1" class="inp-jumlah" value="${escapeAttr(data.jumlah || "1")}" /></td>
+    <td data-label="Kelengkapan"><input type="text" class="inp-kelengkapan" value="${escapeAttr(data.kelengkapan || "")}" placeholder="Kelengkapan" /></td>
+    <td data-label="Keterangan"><input type="text" class="inp-keterangan" value="${escapeAttr(data.keterangan || "")}" placeholder="Keterangan" /></td>
+    <td class="cell-aksi" style="text-align:center;"><button type="button" class="btn btn-danger btn-del-row">Hapus</button></td>
   `;
   tr.querySelector(".btn-del-row").addEventListener("click", () => {
     tr.remove();
