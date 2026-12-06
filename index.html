@@ -342,6 +342,95 @@
       font-weight: bold;
       font-size: 12px;
     }
+    @media (max-width: 640px) {
+      body {
+        padding: 10px;
+      }
+      .topbar {
+        padding: 12px 14px;
+        margin-bottom: 14px;
+      }
+      .card {
+        padding: 14px;
+      }
+      .action-bar .btn {
+        flex: 1 1 100%;
+      }
+      .sync-row {
+        align-items: stretch;
+      }
+      .sync-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .sync-controls .btn-dark,
+      .sync-controls .btn-secondary {
+        flex: 1;
+      }
+      .queue-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      /* Daftar Alat jadi kartu proporsional di HP */
+      table.alat-table,
+      table.alat-table thead,
+      table.alat-table tbody,
+      table.alat-table th,
+      table.alat-table td,
+      table.alat-table tr {
+        display: block;
+        width: 100%;
+      }
+      table.alat-table thead {
+        display: none;
+      }
+      table.alat-table tr {
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 10px;
+        background: rgba(2, 6, 23, 0.45);
+        box-sizing: border-box;
+      }
+      table.alat-table td {
+        border: none;
+        padding: 5px 0;
+        text-align: left !important;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      table.alat-table td::before {
+        content: attr(data-label);
+        font-size: 11px;
+        font-weight: bold;
+        color: #94a3b8;
+      }
+      table.alat-table td.row-no {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+        font-weight: bold;
+        color: #38bdf8;
+      }
+      table.alat-table td.row-no::before {
+        content: "Item Alat";
+        color: #cbd5e1;
+        font-size: 12px;
+      }
+      table.alat-table td.cell-aksi::before {
+        display: none;
+      }
+      table.alat-table td.cell-aksi .btn-del-row {
+        width: 100%;
+        margin-top: 2px;
+      }
+    }
   </style>
 </head>
 <body>
