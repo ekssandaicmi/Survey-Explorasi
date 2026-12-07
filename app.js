@@ -2,9 +2,9 @@ const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2N
 
 // Baris awal Form Cek Alat
 const DEFAULT_ALAT = [
-  { jenis_alat: "GPS Geodetic", kode_alat: "G1/SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
-  { jenis_alat: "Tripod", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" },
-  { jenis_alat: "Bipod", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" }
+  { jenis_alat: "GPS Geodetic", merk: "", kode_alat: "G1/SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
+  { jenis_alat: "Tripod", merk: "", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" },
+  { jenis_alat: "Bipod", merk: "", kode_alat: "", jumlah: "1", kelengkapan: "", keterangan: "" }
 ];
 
 // IndexedDB Setup
@@ -87,6 +87,11 @@ const queueList = document.getElementById("queueList");
 const btnSync = document.getElementById("btnSync");
 const syncSpinner = document.getElementById("syncSpinner");
 
+const alatLookupStatus = document.getElementById("alatLookupStatus");
+const scannerModal = document.getElementById("scannerModal");
+const btnScanAlat = document.getElementById("btnScanAlat");
+const btnTutupScanner = document.getElementById("btnTutupScanner");
+
 const dailyFotoInput = document.getElementById("dailyFoto");
 const dailyFotoPreview = document.getElementById("dailyFotoPreview");
 const dailyFotoMeta = document.getElementById("dailyFotoMeta");
@@ -98,6 +103,10 @@ let isSyncing = false;
 let isLoggingIn = false;
 let dailyFotoBase64 = "";
 let dailyFotoLastModifiedStr = "";
+
+let html5QrScanner = null;
+let scannerTargetRow = null;
+let isScanningBusy = false;
 
 function getTodayStr() {
   const now = new Date();
@@ -139,6 +148,10 @@ function switchTab(tabName) {
   document.getElementById("panelPengukuran").classList.toggle("hidden", tabName !== "pengukuran");
   document.getElementById("panelCekAlat").classList.toggle("hidden", tabName !== "alat");
   document.getElementById("panelDailyReport").classList.toggle("hidden", tabName !== "daily");
+
+  if (tabName !== "alat") {
+    closeScannerModal();
+  }
 }
 
 function setActiveKru(kru) {
@@ -174,6 +187,7 @@ function setActiveKru(kru) {
     }
     renderQueue();
   } else {
+    closeScannerModal();
     localStorage.removeItem("active_kru");
     kruInfo.textContent = "Belum login";
     btnLogout.classList.add("hidden");
@@ -280,18 +294,39 @@ function addAlatRow(data = {}) {
   tr.innerHTML = `
     <td class="row-no" style="text-align:center;"></td>
     <td data-label="Jenis Alat"><input type="text" class="inp-jenis" value="${escapeAttr(data.jenis_alat || "")}" placeholder="Jenis alat" /></td>
+    <td data-label="Merk"><input type="text" class="inp-merk" value="${escapeAttr(data.merk || "")}" placeholder="Merk / tipe" /></td>
     <td data-label="No. Seri / Kode Alat"><input type="text" class="inp-kode" value="${escapeAttr(data.kode_alat || "")}" placeholder="No. Seri / Kode" /></td>
     <td data-label="Jumlah"><input type="number" min="1" class="inp-jumlah" value="${escapeAttr(data.jumlah || "1")}" /></td>
     <td data-label="Kelengkapan"><input type="text" class="inp-kelengkapan" value="${escapeAttr(data.kelengkapan || "")}" placeholder="Kelengkapan" /></td>
     <td data-label="Keterangan"><input type="text" class="inp-keterangan" value="${escapeAttr(data.keterangan || "")}" placeholder="Keterangan" /></td>
-    <td class="cell-aksi" style="text-align:center;"><button type="button" class="btn btn-danger btn-del-row">Hapus</button></td>
+    <td class="cell-aksi" style="text-align:center;">
+      <div class="cell-aksi-wrap">
+        <button type="button" class="btn btn-scan-sm btn-scan-row" title="Scan untuk baris ini">Scan</button>
+        <button type="button" class="btn btn-danger btn-del-row">Hapus</button>
+      </div>
+    </td>
   `;
+
+  const kodeInput = tr.querySelector(".inp-kode");
+  kodeInput.addEventListener("change", () => {
+    const kodeVal = kodeInput.value.trim();
+    if (kodeVal) {
+      applyMasterLookupToRow(tr, kodeVal, { overwriteExisting: false });
+    }
+  });
+
+  tr.querySelector(".btn-scan-row").addEventListener("click", () => {
+    openScannerModal(tr);
+  });
+
   tr.querySelector(".btn-del-row").addEventListener("click", () => {
     tr.remove();
     refreshAlatRowNumbers();
   });
+
   tbody.appendChild(tr);
   refreshAlatRowNumbers();
+  return tr;
 }
 
 function refreshAlatRowNumbers() {
@@ -300,6 +335,142 @@ function refreshAlatRowNumbers() {
     tr.querySelector(".row-no").textContent = String(idx + 1);
   });
 }
+
+async function fetchMasterAlat(kode) {
+  if (!SYNC_ENDPOINT || !navigator.onLine) {
+    return { ok: false, found: false, offline: !navigator.onLine };
+  }
+  const res = await fetch(SYNC_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "lookup_alat",
+      kode: String(kode || "").trim()
+    })
+  });
+  return res.json();
+}
+
+async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = {}) {
+  const cleanKode = String(kode || "").trim();
+  if (!cleanKode || !tr) return;
+
+  const jenisEl = tr.querySelector(".inp-jenis");
+  const merkEl = tr.querySelector(".inp-merk");
+  const kodeEl = tr.querySelector(".inp-kode");
+  const kelengkapanEl = tr.querySelector(".inp-kelengkapan");
+
+  if (overwriteExisting || !kodeEl.value.trim()) {
+    kodeEl.value = cleanKode;
+  }
+
+  if (!navigator.onLine) {
+    if (alatLookupStatus) {
+      alatLookupStatus.textContent = `Offline: kode "${cleanKode}" tersimpan di form, silakan isi Jenis/Merk/Kelengkapan manual.`;
+    }
+    return;
+  }
+
+  try {
+    if (alatLookupStatus) {
+      alatLookupStatus.textContent = `Mencari kode "${cleanKode}" di Master Alat...`;
+    }
+    const result = await fetchMasterAlat(cleanKode);
+    if (result && result.ok && result.found) {
+      if (result.kode_alat || result.no_seri) {
+        kodeEl.value = result.kode_alat || result.no_seri;
+      }
+      if (result.jenis_alat && (overwriteExisting || !jenisEl.value.trim())) {
+        jenisEl.value = result.jenis_alat;
+      }
+      if (result.merk && (overwriteExisting || !merkEl.value.trim())) {
+        merkEl.value = result.merk;
+      }
+      if (result.kelengkapan && (overwriteExisting || !kelengkapanEl.value.trim())) {
+        kelengkapanEl.value = result.kelengkapan;
+      }
+      if (alatLookupStatus) {
+        alatLookupStatus.textContent = `Ditemukan di Master Alat: ${result.jenis_alat || ""} ${result.merk ? "(" + result.merk + ")" : ""} — ${kodeEl.value}`;
+      }
+    } else if (alatLookupStatus) {
+      alatLookupStatus.textContent = `Kode "${cleanKode}" belum terdaftar di Master Alat. Silakan lengkapi manual.`;
+    }
+  } catch (err) {
+    console.warn("Lookup master alat gagal:", err);
+    if (alatLookupStatus) {
+      alatLookupStatus.textContent = `Gagal cek Master Alat untuk "${cleanKode}". Tetap bisa diisi manual.`;
+    }
+  }
+}
+
+function findReusableAlatRow() {
+  const rows = [...document.querySelectorAll("#alatTableBody tr")];
+  return rows.find((tr) => {
+    const jenis = tr.querySelector(".inp-jenis").value.trim();
+    const merk = tr.querySelector(".inp-merk").value.trim();
+    const kode = tr.querySelector(".inp-kode").value.trim();
+    const kelengkapan = tr.querySelector(".inp-kelengkapan").value.trim();
+    const ket = tr.querySelector(".inp-keterangan").value.trim();
+    return !jenis && !merk && !kode && !kelengkapan && !ket;
+  }) || null;
+}
+
+async function openScannerModal(targetRow = null) {
+  if (typeof Html5Qrcode === "undefined") {
+    alert("Library scanner belum termuat. Silakan isi No. Seri / Kode Alat secara manual.");
+    return;
+  }
+
+  await closeScannerModal();
+  scannerTargetRow = targetRow;
+  isScanningBusy = false;
+  scannerModal.classList.remove("hidden");
+
+  try {
+    html5QrScanner = new Html5Qrcode("qrReader");
+    await html5QrScanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      async (decodedText) => {
+        if (isScanningBusy) return;
+        isScanningBusy = true;
+        const scannedCode = String(decodedText || "").trim();
+        await closeScannerModal();
+        if (!scannedCode) return;
+
+        const row = scannerTargetRow || findReusableAlatRow() || addAlatRow({ jumlah: "1" });
+        await applyMasterLookupToRow(row, scannedCode, { overwriteExisting: true });
+      },
+      () => {}
+    );
+  } catch (err) {
+    console.error("Scanner error:", err);
+    await closeScannerModal();
+    alert("Kamera tidak dapat diakses atau izin ditolak. Anda tetap bisa mengisi data secara manual.");
+  }
+}
+
+async function closeScannerModal() {
+  scannerModal.classList.add("hidden");
+  scannerTargetRow = null;
+  if (html5QrScanner) {
+    try {
+      await html5QrScanner.stop();
+      await html5QrScanner.clear();
+    } catch (e) {
+      // Abaikan jika scanner sudah berhenti
+    }
+    html5QrScanner = null;
+  }
+}
+
+btnScanAlat.addEventListener("click", () => openScannerModal(null));
+btnTutupScanner.addEventListener("click", closeScannerModal);
+scannerModal.addEventListener("click", (e) => {
+  if (e.target === scannerModal) {
+    closeScannerModal();
+  }
+});
 
 function checkDailyFotoDateWarning(fileDateStr, reportDateStr) {
   if (!fileDateStr || !reportDateStr) {
@@ -470,12 +641,13 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
     .map((tr, idx) => ({
       no: idx + 1,
       jenis_alat: tr.querySelector(".inp-jenis").value.trim(),
+      merk: tr.querySelector(".inp-merk").value.trim(),
       kode_alat: tr.querySelector(".inp-kode").value.trim(),
       jumlah: tr.querySelector(".inp-jumlah").value.trim(),
       kelengkapan: tr.querySelector(".inp-kelengkapan").value.trim(),
       keterangan: tr.querySelector(".inp-keterangan").value.trim()
     }))
-    .filter((item) => item.jenis_alat || item.kode_alat || item.kelengkapan || item.keterangan);
+    .filter((item) => item.jenis_alat || item.merk || item.kode_alat || item.kelengkapan || item.keterangan);
 
   if (alatList.length === 0) {
     alert("Isi minimal satu baris alat.");
@@ -500,6 +672,9 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
 
   await saveSesi(record);
   renderDefaultAlatRows();
+  if (alatLookupStatus) {
+    alatLookupStatus.textContent = "Bisa scan QR/barcode atau ketik No. Seri / Kode Alat lalu isi manual/otomatis.";
+  }
   alert("Data pengecekan alat tersimpan di perangkat.");
   renderQueue();
 });
