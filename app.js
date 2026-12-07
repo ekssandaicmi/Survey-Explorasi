@@ -2,8 +2,7 @@ const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2N
 
 // Baris awal Form Cek Alat
 const DEFAULT_ALAT = [
-  { jenis_alat: "GPS Geodetic", merk: "", kode_alat: "1", serial_number: "SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
- 
+  { jenis_alat: "GPS Geodetic", merk: "", kode_alat: "1", serial_number: "SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" }
 ];
 
 // IndexedDB Setup
@@ -336,65 +335,6 @@ function addAlatRow(data = {}) {
   return tr;
 }
 
-async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = {}) {
-  const cleanKode = String(kode || "").trim();
-  if (!cleanKode || !tr) return;
-
-  const jenisEl = tr.querySelector(".inp-jenis");
-  const merkEl = tr.querySelector(".inp-merk");
-  const kodeEl = tr.querySelector(".inp-kode");
-  const serialEl = tr.querySelector(".inp-serial");
-  const kelengkapanEl = tr.querySelector(".inp-kelengkapan");
-
-  if (overwriteExisting || !kodeEl.value.trim()) {
-    kodeEl.value = cleanKode;
-  }
-
-  if (!navigator.onLine) {
-    if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Offline: kode "${cleanKode}" terisi, silakan lengkapi manual.`;
-    }
-    return;
-  }
-
-  try {
-    if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Mencari "${cleanKode}" di Master Alat...`;
-    }
-    const result = await fetchMasterAlat(cleanKode);
-    if (result && result.ok && result.found) {
-      const kodeHasil = result.kode_alat || cleanKode;
-      const serialHasil = result.serial_number || "";
-
-      if (kodeHasil && (overwriteExisting || !kodeEl.value.trim())) {
-        kodeEl.value = kodeHasil;
-      }
-      if (serialHasil && (overwriteExisting || !serialEl.value.trim())) {
-        serialEl.value = serialHasil;
-      }
-      if (result.jenis_alat && (overwriteExisting || !jenisEl.value.trim())) {
-        jenisEl.value = result.jenis_alat;
-      }
-      if (result.merk && (overwriteExisting || !merkEl.value.trim())) {
-        merkEl.value = result.merk;
-      }
-      if (result.kelengkapan && (overwriteExisting || !kelengkapanEl.value.trim())) {
-        kelengkapanEl.value = result.kelengkapan;
-      }
-      if (alatLookupStatus) {
-        alatLookupStatus.textContent = `Auto-fill sukses: ${result.jenis_alat || "-"} | ${result.merk || "-"} | Kode: ${kodeEl.value} | Serial Number: ${serialEl.value || "-"}`;
-      }
-    } else if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Kode "${cleanKode}" belum terdaftar di Master Alat. Silakan lengkapi manual.`;
-    }
-  } catch (err) {
-    console.warn("Lookup master alat gagal:", err);
-    if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Gagal cek Master Alat untuk "${cleanKode}". Tetap bisa diisi manual.`;
-    }
-  }
-}
-
 function refreshAlatRowNumbers() {
   const rows = document.querySelectorAll("#alatTableBody tr");
   rows.forEach((tr, idx) => {
@@ -424,6 +364,7 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
   const jenisEl = tr.querySelector(".inp-jenis");
   const merkEl = tr.querySelector(".inp-merk");
   const kodeEl = tr.querySelector(".inp-kode");
+  const serialEl = tr.querySelector(".inp-serial");
   const kelengkapanEl = tr.querySelector(".inp-kelengkapan");
 
   if (overwriteExisting || !kodeEl.value.trim()) {
@@ -432,19 +373,25 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
 
   if (!navigator.onLine) {
     if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Offline: kode "${cleanKode}" tersimpan di form, silakan isi Jenis/Merk/Kelengkapan manual.`;
+      alatLookupStatus.textContent = `Offline: kode "${cleanKode}" terisi, silakan lengkapi manual.`;
     }
     return;
   }
 
   try {
     if (alatLookupStatus) {
-      alatLookupStatus.textContent = `Mencari kode "${cleanKode}" di Master Alat...`;
+      alatLookupStatus.textContent = `Mencari "${cleanKode}" di Master Alat...`;
     }
     const result = await fetchMasterAlat(cleanKode);
     if (result && result.ok && result.found) {
-      if (result.kode_alat || result.no_seri) {
-        kodeEl.value = result.kode_alat || result.no_seri;
+      const kodeHasil = result.kode_alat || cleanKode;
+      const serialHasil = result.serial_number || result.no_seri || "";
+
+      if (kodeHasil && (overwriteExisting || !kodeEl.value.trim())) {
+        kodeEl.value = kodeHasil;
+      }
+      if (serialHasil && serialEl && (overwriteExisting || !serialEl.value.trim())) {
+        serialEl.value = serialHasil;
       }
       if (result.jenis_alat && (overwriteExisting || !jenisEl.value.trim())) {
         jenisEl.value = result.jenis_alat;
@@ -456,7 +403,7 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
         kelengkapanEl.value = result.kelengkapan;
       }
       if (alatLookupStatus) {
-        alatLookupStatus.textContent = `Ditemukan di Master Alat: ${result.jenis_alat || ""} ${result.merk ? "(" + result.merk + ")" : ""} — ${kodeEl.value}`;
+        alatLookupStatus.textContent = `Auto-fill sukses: ${result.jenis_alat || "-"} | ${result.merk || "-"} | Kode: ${kodeEl.value} | Serial Number: ${serialEl ? serialEl.value || "-" : "-"}`;
       }
     } else if (alatLookupStatus) {
       alatLookupStatus.textContent = `Kode "${cleanKode}" belum terdaftar di Master Alat. Silakan lengkapi manual.`;
@@ -475,15 +422,16 @@ function findReusableAlatRow() {
     const jenis = tr.querySelector(".inp-jenis").value.trim();
     const merk = tr.querySelector(".inp-merk").value.trim();
     const kode = tr.querySelector(".inp-kode").value.trim();
+    const serial = tr.querySelector(".inp-serial") ? tr.querySelector(".inp-serial").value.trim() : "";
     const kelengkapan = tr.querySelector(".inp-kelengkapan").value.trim();
     const ket = tr.querySelector(".inp-keterangan").value.trim();
-    return !jenis && !merk && !kode && !kelengkapan && !ket;
+    return !jenis && !merk && !kode && !serial && !kelengkapan && !ket;
   }) || null;
 }
 
 async function openScannerModal(targetRow = null) {
   if (typeof Html5Qrcode === "undefined") {
-    alert("Library scanner belum termuat. Silakan isi No. Seri / Kode Alat secara manual.");
+    alert("Library scanner belum termuat. Silakan isi Kode Alat / Serial Number secara manual.");
     return;
   }
 
@@ -497,10 +445,15 @@ async function openScannerModal(targetRow = null) {
       ? [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39]
       : undefined;
 
-    html5QrScanner = new Html5Qrcode(
-      "qrReader",
-      formats ? { formatsToSupport: formats, verbose: false } : { verbose: false }
-    );
+    const qrConfig = { verbose: false };
+    if (typeof Html5Qrcode !== "undefined") {
+      qrConfig.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
+    }
+    if (formats) {
+      qrConfig.formatsToSupport = formats;
+    }
+
+    html5QrScanner = new Html5Qrcode("qrReader", qrConfig);
 
     await html5QrScanner.start(
       { facingMode: { ideal: "environment" } },
@@ -723,12 +676,12 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
   const lokasiPekerjaan = document.getElementById("alatLokasi").value.trim();
   const status = document.getElementById("alatStatus").value;
 
- const alatList = [...document.querySelectorAll("#alatTableBody tr")]
+  const alatList = [...document.querySelectorAll("#alatTableBody tr")]
     .map((tr, idx) => {
       const jenisAlat = tr.querySelector(".inp-jenis").value.trim();
       const merk = tr.querySelector(".inp-merk").value.trim();
       const kodeAlat = tr.querySelector(".inp-kode").value.trim();
-      const serialNumber = tr.querySelector(".inp-serial").value.trim();
+      const serialNumber = tr.querySelector(".inp-serial") ? tr.querySelector(".inp-serial").value.trim() : "";
 
       return {
         no: idx + 1,
@@ -742,6 +695,7 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
       };
     })
     .filter((item) => item.jenis_alat || item.merk || item.kode_alat || item.serial_number || item.kelengkapan || item.keterangan);
+
   if (alatList.length === 0) {
     alert("Isi minimal satu baris alat.");
     return;
@@ -766,7 +720,7 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
   await saveSesi(record);
   renderDefaultAlatRows();
   if (alatLookupStatus) {
-    alatLookupStatus.textContent = "Bisa scan QR/barcode atau ketik No. Seri / Kode Alat lalu isi manual/otomatis.";
+    alatLookupStatus.textContent = "Bisa scan QR/barcode atau ketik Kode Alat / Serial Number lalu isi manual/otomatis.";
   }
   alert("Data pengecekan alat tersimpan di perangkat.");
   renderQueue();
