@@ -2,9 +2,8 @@ const SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbw0NQ16LHofsWVd2N
 
 // Baris awal Form Cek Alat
 const DEFAULT_ALAT = [
-  { jenis_alat: "GPS Geodetic", merk: "", kode_alat: "", no_seri: "G1/SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
-  { jenis_alat: "Tripod", merk: "", kode_alat: "", no_seri: "", jumlah: "1", kelengkapan: "", keterangan: "" },
-  { jenis_alat: "Bipod", merk: "", kode_alat: "", no_seri: "", jumlah: "1", kelengkapan: "", keterangan: "" }
+  { jenis_alat: "GPS Geodetic", merk: "", kode_alat: "1", serial_number: "SN1826723", jumlah: "1", kelengkapan: "", keterangan: "" },
+ 
 ];
 
 // IndexedDB Setup
@@ -296,7 +295,7 @@ function addAlatRow(data = {}) {
     <td data-label="Jenis Alat"><input type="text" class="inp-jenis" value="${escapeAttr(data.jenis_alat || "")}" placeholder="Jenis alat" /></td>
     <td data-label="Merk"><input type="text" class="inp-merk" value="${escapeAttr(data.merk || "")}" placeholder="Merk / tipe" /></td>
     <td data-label="Kode Alat"><input type="text" class="inp-kode" value="${escapeAttr(data.kode_alat || "")}" placeholder="Contoh: R1" /></td>
-    <td data-label="No. Seri"><input type="text" class="inp-seri" value="${escapeAttr(data.no_seri || data.serial_number || "")}" placeholder="No. Seri" /></td>
+    <td data-label="Serial Number"><input type="text" class="inp-serial" value="${escapeAttr(data.serial_number || "")}" placeholder="Serial Number" /></td>
     <td data-label="Jumlah"><input type="number" min="1" class="inp-jumlah" value="${escapeAttr(data.jumlah || "1")}" /></td>
     <td data-label="Kelengkapan"><input type="text" class="inp-kelengkapan" value="${escapeAttr(data.kelengkapan || "")}" placeholder="Kelengkapan" /></td>
     <td data-label="Keterangan"><input type="text" class="inp-keterangan" value="${escapeAttr(data.keterangan || "")}" placeholder="Keterangan" /></td>
@@ -309,15 +308,15 @@ function addAlatRow(data = {}) {
   `;
 
   const kodeInput = tr.querySelector(".inp-kode");
-  const seriInput = tr.querySelector(".inp-seri");
+  const serialInput = tr.querySelector(".inp-serial");
 
   kodeInput.addEventListener("change", () => {
     const val = kodeInput.value.trim();
     if (val) applyMasterLookupToRow(tr, val, { overwriteExisting: false });
   });
 
-  seriInput.addEventListener("change", () => {
-    const val = seriInput.value.trim();
+  serialInput.addEventListener("change", () => {
+    const val = serialInput.value.trim();
     if (val && !kodeInput.value.trim()) {
       applyMasterLookupToRow(tr, val, { overwriteExisting: false });
     }
@@ -344,7 +343,7 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
   const jenisEl = tr.querySelector(".inp-jenis");
   const merkEl = tr.querySelector(".inp-merk");
   const kodeEl = tr.querySelector(".inp-kode");
-  const seriEl = tr.querySelector(".inp-seri");
+  const serialEl = tr.querySelector(".inp-serial");
   const kelengkapanEl = tr.querySelector(".inp-kelengkapan");
 
   if (overwriteExisting || !kodeEl.value.trim()) {
@@ -364,14 +363,14 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
     }
     const result = await fetchMasterAlat(cleanKode);
     if (result && result.ok && result.found) {
-      const kodeHasil = result.id_alat || result.kode_alat || cleanKode;
-      const seriHasil = result.no_seri || result.serial_number || "";
+      const kodeHasil = result.kode_alat || cleanKode;
+      const serialHasil = result.serial_number || "";
 
       if (kodeHasil && (overwriteExisting || !kodeEl.value.trim())) {
         kodeEl.value = kodeHasil;
       }
-      if (seriHasil && (overwriteExisting || !seriEl.value.trim())) {
-        seriEl.value = seriHasil;
+      if (serialHasil && (overwriteExisting || !serialEl.value.trim())) {
+        serialEl.value = serialHasil;
       }
       if (result.jenis_alat && (overwriteExisting || !jenisEl.value.trim())) {
         jenisEl.value = result.jenis_alat;
@@ -383,7 +382,7 @@ async function applyMasterLookupToRow(tr, kode, { overwriteExisting = false } = 
         kelengkapanEl.value = result.kelengkapan;
       }
       if (alatLookupStatus) {
-        alatLookupStatus.textContent = `Auto-fill sukses: ${result.jenis_alat || "-"} | ${result.merk || "-"} | Kode: ${kodeEl.value} | No. Seri: ${seriEl.value || "-"}`;
+        alatLookupStatus.textContent = `Auto-fill sukses: ${result.jenis_alat || "-"} | ${result.merk || "-"} | Kode: ${kodeEl.value} | Serial Number: ${serialEl.value || "-"}`;
       }
     } else if (alatLookupStatus) {
       alatLookupStatus.textContent = `Kode "${cleanKode}" belum terdaftar di Master Alat. Silakan lengkapi manual.`;
@@ -729,23 +728,20 @@ document.getElementById("btnSimpanAlat").addEventListener("click", async () => {
       const jenisAlat = tr.querySelector(".inp-jenis").value.trim();
       const merk = tr.querySelector(".inp-merk").value.trim();
       const kodeAlat = tr.querySelector(".inp-kode").value.trim();
-      const noSeri = tr.querySelector(".inp-seri").value.trim();
+      const serialNumber = tr.querySelector(".inp-serial").value.trim();
 
       return {
         no: idx + 1,
         jenis_alat: jenisAlat,
         merk,
         kode_alat: kodeAlat,
-        id_alat: kodeAlat,
-        no_seri: noSeri,
-        serial_number: noSeri,
+        serial_number: serialNumber,
         jumlah: tr.querySelector(".inp-jumlah").value.trim(),
         kelengkapan: tr.querySelector(".inp-kelengkapan").value.trim(),
         keterangan: tr.querySelector(".inp-keterangan").value.trim()
       };
     })
-    .filter((item) => item.jenis_alat || item.merk || item.kode_alat || item.no_seri || item.kelengkapan || item.keterangan);;
-
+    .filter((item) => item.jenis_alat || item.merk || item.kode_alat || item.serial_number || item.kelengkapan || item.keterangan);
   if (alatList.length === 0) {
     alert("Isi minimal satu baris alat.");
     return;
