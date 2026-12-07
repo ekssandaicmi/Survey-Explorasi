@@ -427,10 +427,30 @@ async function openScannerModal(targetRow = null) {
   scannerModal.classList.remove("hidden");
 
   try {
-    html5QrScanner = new Html5Qrcode("qrReader");
+    const formats = typeof Html5QrcodeSupportedFormats !== "undefined"
+      ? [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39]
+      : undefined;
+
+    html5QrScanner = new Html5Qrcode(
+      "qrReader",
+      formats ? { formatsToSupport: formats, verbose: false } : { verbose: false }
+    );
+
     await html5QrScanner.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 240, height: 240 } },
+      { facingMode: { ideal: "environment" } },
+      {
+        fps: 15,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+          const boxSize = Math.max(220, Math.min(340, Math.floor(minEdge * 0.82)));
+          return { width: boxSize, height: boxSize };
+        },
+        videoConstraints: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      },
       async (decodedText) => {
         if (isScanningBusy) return;
         isScanningBusy = true;
